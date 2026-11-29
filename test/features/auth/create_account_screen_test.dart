@@ -89,6 +89,27 @@ void main() {
         find.text('Password must contain at least 8 characters.'),
         findsOneWidget,
       );
+
+      expect(mockAuth.currentUser, isNull);
+    });
+
+    testWidgets('rejects a password without an uppercase letter', (
+      tester,
+    ) async {
+      await openCreateAccountScreen(tester);
+      await enterValidDetails(tester);
+
+      await tester.enterText(fieldAt(2), 'plantpulse123');
+      await tester.enterText(fieldAt(3), 'plantpulse123');
+
+      await tapCreateAccount(tester);
+
+      expect(
+        find.text('Password must contain at least one uppercase letter (A-Z).'),
+        findsOneWidget,
+      );
+
+      expect(mockAuth.currentUser, isNull);
     });
 
     testWidgets('rejects passwords that do not match', (tester) async {

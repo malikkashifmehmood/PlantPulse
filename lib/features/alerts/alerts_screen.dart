@@ -8,6 +8,7 @@ import '../../core/models/plant_diagnosis.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/plantpulse_scaffold.dart';
 import '../history/history_screen.dart';
+import 'plant_reminders_section.dart';
 
 class AlertsScreen extends StatefulWidget {
   const AlertsScreen({super.key});
@@ -102,6 +103,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 title: l10n.alertsTitle,
                 subtitle: l10n.alertsSubtitle,
               ),
+              const SizedBox(height: 22),
+
+              PlantRemindersSection(scope: _scope),
+
               const SizedBox(height: 22),
 
               if (_loading)

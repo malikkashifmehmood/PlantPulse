@@ -173,6 +173,23 @@ class _PlantsScreenState extends State<PlantsScreen> {
         plantId: plant.id,
       );
 
+      // Remove local reminder records independently of notification failures.
+      final plantReminders = services.plantReminders.loadForPlant(
+        _scope,
+        plant.id,
+      );
+
+      await services.plantReminders.deleteForPlant(_scope, plant.id);
+
+      // Notification cancellation is best-effort.
+      for (final reminder in plantReminders) {
+        try {
+          await services.notifications.cancelReminder(reminder.id);
+        } catch (_) {
+          // Continue deleting the plant if Android cancellation fails.
+        }
+      }
+
       await _repository!.deletePlant(_scope, plant.id);
 
       await _loadPlants();
@@ -568,3 +585,4 @@ class _MessageState extends StatelessWidget {
     );
   }
 }
+

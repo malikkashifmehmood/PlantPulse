@@ -1,4 +1,3 @@
-
 import '../security/security_constants.dart';
 
 class CredentialValidator {
@@ -49,7 +48,7 @@ class CredentialValidator {
     }
 
     if (!RegExp(r'[A-Z]').hasMatch(value)) {
-      return 'Password must contain at least one uppercase letter (A–Z).';
+      return 'Password must contain at least one uppercase letter (A-Z).';
     }
 
     return null;

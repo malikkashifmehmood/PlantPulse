@@ -1,8 +1,10 @@
-import 'package:firebase_auth/firebase_auth.dart';
+﻿import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/validation/credential_validator.dart';
+import '../../core/security/login_attempt_guard.dart';
+import '../../app/app.dart';
 import '../../l10n/app_localizations.dart';
 import '../home/home_screen.dart';
 import 'create_account_screen.dart';
@@ -29,6 +31,31 @@ class _AuthScreenState extends State<AuthScreen> {
   FirebaseAuth get _auth => widget.auth ?? FirebaseAuth.instance;
 
   bool get _isBusy => _isSigningIn || _isSendingReset || _isContinuingAsGuest;
+
+  LoginAttemptGuard? _loginGuard;
+  String? _guardEmail;
+
+  Future<LoginAttemptGuard> _getLoginGuard(String email) async {
+    final normalizedEmail = email.trim().toLowerCase();
+
+    if (_loginGuard != null && _guardEmail == normalizedEmail) {
+      return _loginGuard!;
+    }
+
+    final services = context.findAncestorWidgetOfExactType<AppServicesScope>();
+
+    final guard = LoginAttemptGuard(
+      storage: services?.services.localStorage,
+      accountKey: normalizedEmail,
+    );
+
+    await guard.initialize();
+
+    _guardEmail = normalizedEmail;
+    _loginGuard = guard;
+
+    return guard;
+  }
 
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
@@ -71,11 +98,27 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => _isSigningIn = true);
 
     try {
+      final email = _emailController.text.trim();
+      final guard = await _getLoginGuard(email);
+
+      if (guard.isLocked) {
+        if (mounted) {
+          _showMessage(_l10n.tooManyAttempts);
+        }
+        return;
+      }
+
       await _auth.signInWithEmailAndPassword(
-        email: _emailController.text.trim(),
+        email: email,
         password: _passwordController.text,
       );
 
+      guard.recordSuccessfulLogin();
+
+      if (!mounted) return;
+
+      final services = context.findAncestorWidgetOfExactType<AppServicesScope>();
+      await services?.services.security.startSession();
       if (!mounted) return;
 
       TextInput.finishAutofillContext(shouldSave: true);
@@ -86,6 +129,18 @@ class _AuthScreenState extends State<AuthScreen> {
       );
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
+
+      if (error.code == 'invalid-credential' ||
+          error.code == 'wrong-password' ||
+          error.code == 'user-not-found') {
+        final guard = await _getLoginGuard(_emailController.text);
+        guard.recordFailedAttempt();
+
+        if (guard.isLocked) {
+          _showMessage(_l10n.tooManyAttempts);
+          return;
+        }
+      }
 
       final l10n = _l10n;
       final String message;
@@ -174,6 +229,10 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       await _auth.signOut();
 
+      if (!mounted) return;
+
+      final services = context.findAncestorWidgetOfExactType<AppServicesScope>();
+      await services?.services.security.endSession();
       if (!mounted) return;
 
       Navigator.of(context).pushAndRemoveUntil(
@@ -411,3 +470,8 @@ class PlantMark extends StatelessWidget {
     );
   }
 }
+
+
+
+
+

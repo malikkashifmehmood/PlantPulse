@@ -1,3 +1,5 @@
+﻿import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/analysis/data/prediction_repository.dart';
@@ -5,8 +7,11 @@ import '../features/diagnosis/data/diagnosis_repository.dart';
 import '../features/expert/data/plant_assistant_repository.dart';
 import '../features/expert/data/plant_assistant_service.dart';
 import '../features/plants/data/plant_repository.dart';
+import '../features/reminders/data/plant_reminder_repository.dart';
+import '../features/reminders/data/reminder_settings_repository.dart';
 import '../features/treatment/data/treatment_progress_repository.dart';
 import 'network/plantpulse_api.dart';
+import 'notifications/plant_notification_service.dart';
 import 'security/secure_storage_service.dart';
 import 'security/security_service.dart';
 import 'storage/app_preferences_repository.dart';
@@ -21,6 +26,9 @@ class AppServices {
     required this.plants,
     required this.diagnoses,
     required this.treatmentProgress,
+    required this.plantReminders,
+    required this.reminderSettings,
+    required this.notifications,
     required this.plantPulseApi,
     required this.predictions,
     required this.plantAssistantRepository,
@@ -34,6 +42,9 @@ class AppServices {
   final PlantRepository plants;
   final DiagnosisRepository diagnoses;
   final TreatmentProgressRepository treatmentProgress;
+  final PlantReminderRepository plantReminders;
+  final ReminderSettingsRepository reminderSettings;
+  final PlantNotificationService notifications;
   final PlantPulseApi plantPulseApi;
   final PredictionRepository predictions;
   final PlantAssistantRepository plantAssistantRepository;
@@ -45,11 +56,22 @@ class AppServices {
     final secureStorage = SecureStorageService();
     final localStorage = LocalStorageService(sharedPreferences);
     final preferences = AppPreferencesRepository(localStorage);
-    final security = SecurityService(secureStorage: secureStorage);
+
+    final FirebaseAuth? auth = Firebase.apps.isEmpty
+        ? null
+        : FirebaseAuth.instance;
+
+    final security = SecurityService(
+      auth: auth,
+      storage: localStorage,
+    );
 
     final plants = PlantRepository(localStorage);
     final diagnoses = DiagnosisRepository(localStorage);
     final treatmentProgress = TreatmentProgressRepository(localStorage);
+    final plantReminders = PlantReminderRepository(localStorage);
+    final reminderSettings = ReminderSettingsRepository(localStorage);
+    final notifications = PlantNotificationService();
 
     final plantPulseApi = PlantPulseApi();
     final predictions = PredictionRepository(plantPulseApi);
@@ -65,6 +87,9 @@ class AppServices {
       plants: plants,
       diagnoses: diagnoses,
       treatmentProgress: treatmentProgress,
+      plantReminders: plantReminders,
+      reminderSettings: reminderSettings,
+      notifications: notifications,
       plantPulseApi: plantPulseApi,
       predictions: predictions,
       plantAssistantRepository: plantAssistantRepository,

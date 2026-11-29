@@ -1473,4 +1473,117 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get splashPreparing => 'آپ کا تجربہ تیار کیا جا رہا ہے';
+
+  @override
+  String get takePhoto => 'تصویر لیں';
+
+  @override
+  String get cameraPermissionTitle => 'کیمرے کی اجازت';
+
+  @override
+  String get cameraPermissionMessage =>
+      'PlantPulse کو آپ کے پودے کی تصویر لینے کے لیے کیمرے کی اجازت درکار ہے۔ آپ گیلری سے پہلے سے موجود تصویر بھی منتخب کر سکتے ہیں۔';
+
+  @override
+  String get cameraPermissionPermanentlyDeniedMessage =>
+      'PlantPulse کے لیے کیمرے کی اجازت بند ہے۔ اگر آپ پودے کی تصویر لینا چاہتے ہیں تو ایپ کی ترتیبات میں جا کر کیمرے کی اجازت دیں۔';
+
+  @override
+  String get openSettings => 'ترتیبات کھولیں';
+
+  @override
+  String get reminderNotificationsSubtitle =>
+      'اپنے پودوں کی دیکھ بھال کی یاد دہانیوں کے لیے اطلاعات فعال کریں۔';
+
+  @override
+  String get reminderNotificationsEnabled =>
+      'پودوں کی دیکھ بھال کی اطلاعات فعال ہیں۔';
+
+  @override
+  String get reminderNotificationsDisabled =>
+      'پودوں کی دیکھ بھال کی اطلاعات بند ہیں۔';
+
+  @override
+  String get reminderPermissionDenied =>
+      'اطلاعات کی اجازت نہیں ہے۔ یاد دہانیاں وصول کرنے کے لیے ایپ کی ترتیبات میں اطلاعات کی اجازت دیں۔';
+
+  @override
+  String get reminderSettingsTitle => 'اطلاعات کی اجازت';
+
+  @override
+  String get remindersTitle => 'پودوں کی دیکھ بھال کی یاد دہانیاں';
+
+  @override
+  String get remindersSubtitle =>
+      'اپنے پودوں کی دیکھ بھال کا شیڈول منظم رکھیں۔';
+
+  @override
+  String get addReminder => 'یاد دہانی شامل کریں';
+
+  @override
+  String get noReminders =>
+      'ابھی کوئی یاد دہانی نہیں۔ پودوں کی دیکھ بھال کے لیے ایک یاد دہانی شامل کریں۔';
+
+  @override
+  String get reminderPlant => 'پودا منتخب کریں';
+
+  @override
+  String get reminderType => 'یاد دہانی کی قسم';
+
+  @override
+  String get reminderWatering => 'پانی دینا';
+
+  @override
+  String get reminderTreatment => 'علاج';
+
+  @override
+  String get reminderCheckup => 'معائنہ';
+
+  @override
+  String get reminderFollowUp => 'دوبارہ معائنہ';
+
+  @override
+  String get reminderTitle => 'عنوان';
+
+  @override
+  String get reminderNotes => 'نوٹس (اختیاری)';
+
+  @override
+  String get reminderDate => 'تاریخ';
+
+  @override
+  String get reminderTime => 'وقت';
+
+  @override
+  String get saveReminder => 'یاد دہانی محفوظ کریں';
+
+  @override
+  String get reminderComplete => 'مکمل نشان زد کریں';
+
+  @override
+  String get reminderCompleted => 'مکمل';
+
+  @override
+  String get reminderDelete => 'یاد دہانی حذف کریں';
+
+  @override
+  String get reminderSaved => 'یاد دہانی محفوظ ہو گئی۔';
+
+  @override
+  String get reminderSaveFailed => 'یاد دہانی محفوظ نہیں ہو سکی۔';
+
+  @override
+  String get reminderPastDate => 'مستقبل کی تاریخ اور وقت منتخب کریں۔';
+
+  @override
+  String get reminderSelectPlant => 'براہ کرم ایک پودا منتخب کریں۔';
+
+  @override
+  String get reminderPending => 'آنے والی یاد دہانیاں';
+
+  @override
+  String get reminderHistory => 'مکمل شدہ یاد دہانیاں';
+
+  @override
+  String get reminderCancel => 'منسوخ کریں';
 }

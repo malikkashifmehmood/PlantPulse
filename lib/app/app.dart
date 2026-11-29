@@ -2,6 +2,7 @@
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/app_services.dart';
+import '../features/auth/auth_screen.dart';
 import '../features/splash/splash_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'app_theme.dart';
@@ -67,6 +68,7 @@ class PlantPulseApp extends StatefulWidget {
 class _PlantPulseAppState extends State<PlantPulseApp>
     with WidgetsBindingObserver {
   late Locale _locale;
+  bool _validatingResume = false;
 
   @override
   void initState() {
@@ -97,6 +99,32 @@ class _PlantPulseAppState extends State<PlantPulseApp>
     });
   }
 
+  Future<void> _validateSessionOnResume() async {
+    if (_validatingResume) return;
+
+    _validatingResume = true;
+
+    try {
+      final valid =
+          await widget.services.security.validateSessionOnResume();
+
+      if (!mounted || valid) return;
+
+      final navigator = Navigator.of(context);
+
+      navigator.pushAndRemoveUntil<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const AuthScreen(),
+        ),
+        (route) => false,
+      );
+    } catch (_) {
+      // Do not refresh activity when session validation fails.
+    } finally {
+      _validatingResume = false;
+    }
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -105,16 +133,8 @@ class _PlantPulseAppState extends State<PlantPulseApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.resumed:
-        widget.services.security.recordUserActivity();
-        break;
-
-      case AppLifecycleState.inactive:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.detached:
-      case AppLifecycleState.hidden:
-        break;
+    if (state == AppLifecycleState.resumed) {
+      _validateSessionOnResume();
     }
   }
 

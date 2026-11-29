@@ -285,7 +285,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         autofillHints: const [AutofillHints.newPassword],
                         validator:
                             (value) => _localizedValidationMessage(
-                              CredentialValidator.validatePassword(value ?? ''),
+                              CredentialValidator.validateRegistrationPassword(
+                                value ?? '',
+                              ),
                             ),
                         decoration: InputDecoration(
                           hintText: _l10n.createPasswordHint,

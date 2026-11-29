@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plantpulse/core/security/security_constants.dart';
 import 'package:plantpulse/core/validation/credential_validator.dart';
@@ -10,10 +9,7 @@ void main() {
     });
 
     test('accepts an email with surrounding whitespace', () {
-      expect(
-        CredentialValidator.validateEmail('  user@example.com  '),
-        isNull,
-      );
+      expect(CredentialValidator.validateEmail('  user@example.com  '), isNull);
     });
 
     test('rejects an empty email', () {
@@ -85,7 +81,7 @@ void main() {
     test('rejects a password without an uppercase letter', () {
       expect(
         CredentialValidator.validateRegistrationPassword('garden2026'),
-        'Password must contain at least one uppercase letter (A–Z).',
+        'Password must contain at least one uppercase letter (A-Z).',
       );
     });
 
@@ -104,8 +100,7 @@ void main() {
     });
 
     test('rejects a password exceeding the maximum length', () {
-      final password =
-          '${'A'}${'a' * SecurityConstants.maxTextInputLength}';
+      final password = '${'A'}${'a' * SecurityConstants.maxTextInputLength}';
 
       expect(
         CredentialValidator.validateRegistrationPassword(password),

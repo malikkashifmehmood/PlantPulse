@@ -19,7 +19,13 @@ class PlantDiagnosis {
     required this.createdAt,
   });
 
-  bool get isHealthy => result.toLowerCase() == 'healthy';
+  bool get isHealthy {
+    final normalizedResult = result.trim().toLowerCase();
+
+    return normalizedResult == 'healthy' ||
+        normalizedResult == 'healthy tomato leaf' ||
+        normalizedResult == 'tomato___healthy';
+  }
 
   Map<String, dynamic> toJson() {
     return {

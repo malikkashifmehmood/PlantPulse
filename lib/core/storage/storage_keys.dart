@@ -18,4 +18,6 @@ class StorageKeys {
 
   static const String cachedExpertMessages =
       'plantpulse_cached_expert_messages';
+
+  static const String cachedReminders = 'plantpulse_cached_reminders';
 }

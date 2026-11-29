@@ -1,10 +1,11 @@
-import 'dart:io';
+﻿import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../app/app.dart';
 import '../../core/models/plant.dart';
@@ -40,7 +41,49 @@ class _ScanScreenState extends State<ScanScreen>
     }
   }
 
-  Future<void> capture() async {
+  Future<bool> _ensureCameraPermission(AppLocalizations l10n) async {
+    var status = await Permission.camera.status;
+
+    if (status.isGranted) return true;
+
+    if (!status.isPermanentlyDenied && !status.isRestricted) {
+      status = await Permission.camera.request();
+      if (status.isGranted) return true;
+    }
+
+    if (!mounted) return false;
+
+    final blocked = status.isPermanentlyDenied || status.isRestricted;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.cameraPermissionTitle),
+        content: Text(
+          blocked
+              ? l10n.cameraPermissionPermanentlyDeniedMessage
+              : l10n.cameraPermissionMessage,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.cancel),
+          ),
+          if (blocked)
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                await openAppSettings();
+              },
+              child: Text(l10n.openSettings),
+            ),
+        ],
+      ),
+    );
+
+    return false;
+  }
+  Future<void> capture({ImageSource source = ImageSource.gallery}) async {
     if (_openingAnalysis) return;
 
     setState(() => _openingAnalysis = true);
@@ -99,8 +142,13 @@ class _ScanScreenState extends State<ScanScreen>
         if (selectedPlant == null || !mounted) return;
       }
 
+      if (source == ImageSource.camera) {
+        final allowed = await _ensureCameraPermission(l10n);
+        if (!allowed || !mounted) return;
+      }
+
       final pickedImage = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
         imageQuality: 95,
         maxWidth: 2048,
         maxHeight: 2048,
@@ -145,6 +193,71 @@ class _ScanScreenState extends State<ScanScreen>
     }
   }
 
+  Widget _buildSourceButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          label: label,
+          child: GestureDetector(
+            onTap: _openingAnalysis ? null : onTap,
+            child: Container(
+              width: 80,
+              height: 80,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFF7FDB9F),
+                  width: 3,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF35B968).withValues(alpha: .35),
+                    blurRadius: 24,
+                  ),
+                ],
+              ),
+              child: Container(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white,
+                ),
+                child: _openingAnalysis
+                    ? const Padding(
+                        padding: EdgeInsets.all(18),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: Color(0xFF168447),
+                        ),
+                      )
+                    : Icon(
+                        icon,
+                        color: const Color(0xFF0D4A2A),
+                        size: 32,
+                      ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+        ),
+      ],
+    );
+  }
   @override
   void dispose() {
     _scanController.dispose();
@@ -348,64 +461,21 @@ class _ScanScreenState extends State<ScanScreen>
                                   ),
                                 ],
                                 const SizedBox(height: 22),
-                                Semantics(
-                                  button: true,
-                                  label: l10n.chooseFromGallery,
-                                  child: GestureDetector(
-                                    onTap: _openingAnalysis ? null : capture,
-                                    child: Container(
-                                      width: 80,
-                                      height: 80,
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: const Color(0xFF7FDB9F),
-                                          width: 3,
-                                        ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(
-                                              0xFF35B968,
-                                            ).withValues(alpha: .35),
-                                            blurRadius: 24,
-                                          ),
-                                        ],
-                                      ),
-                                      child: Container(
-                                        decoration: const BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: Colors.white,
-                                        ),
-                                        child:
-                                            _openingAnalysis
-                                                ? const Padding(
-                                                  padding: EdgeInsets.all(18),
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 3,
-                                                        color: Color(
-                                                          0xFF168447,
-                                                        ),
-                                                      ),
-                                                )
-                                                : const Icon(
-                                                  Icons.photo_library_rounded,
-                                                  color: Color(0xFF0D4A2A),
-                                                  size: 32,
-                                                ),
-                                      ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    _buildSourceButton(
+                                      icon: Icons.camera_alt_rounded,
+                                      label: l10n.takePhoto,
+                                      onTap: () => capture(source: ImageSource.camera),
                                     ),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  l10n.chooseFromGallery,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 14,
-                                  ),
+                                    const SizedBox(width: 28),
+                                    _buildSourceButton(
+                                      icon: Icons.photo_library_rounded,
+                                      label: l10n.chooseFromGallery,
+                                      onTap: () => capture(source: ImageSource.gallery),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -623,3 +693,4 @@ class _CornerBracketsPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+

@@ -1,11 +1,175 @@
+﻿import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../app/app.dart';
 import '../../app/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool _remindersEnabled = false;
+  bool _loading = true;
+  bool _updating = false;
+
+  String get _scope {
+    try {
+      if (Firebase.apps.isEmpty) return 'guest';
+      return FirebaseAuth.instance.currentUser?.uid ?? 'guest';
+    } catch (_) {
+      return 'guest';
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loading) {
+      _loadReminderSettings();
+    }
+  }
+
+  Future<void> _loadReminderSettings() async {
+    final services = AppServicesScope.of(context);
+
+    final savedEnabled =
+        services.reminderSettings.areRemindersEnabled(_scope);
+
+    if (!mounted) return;
+
+    setState(() {
+      _remindersEnabled = savedEnabled;
+      _loading = false;
+    });
+  }
+
+  Future<void> _toggleReminders(bool enable) async {
+    if (_updating) return;
+
+    final services = AppServicesScope.of(context);
+    final strings = AppLocalizations.of(context);
+
+    setState(() => _updating = true);
+
+    try {
+      if (enable) {
+        var permissionGranted =
+            await services.notifications.areNotificationsEnabled();
+
+        if (!permissionGranted) {
+          final alreadyAsked = services.reminderSettings
+              .hasRequestedNotificationPermission(_scope);
+
+          if (alreadyAsked) {
+            if (mounted) {
+              await _showNotificationSettingsDialog(strings);
+            }
+          } else {
+            await services.reminderSettings.setNotificationPermissionRequested(
+              _scope,
+            );
+
+            permissionGranted =
+                await services.notifications.requestPermission();
+          }
+        }
+
+        if (!permissionGranted) {
+          if (mounted &&
+              !services.reminderSettings.hasRequestedNotificationPermission(
+                _scope,
+              )) {
+            await services.reminderSettings.setNotificationPermissionRequested(
+              _scope,
+            );
+          }
+
+          if (mounted) {
+            await _showNotificationSettingsDialog(strings);
+          }
+
+          return;
+        }
+
+        final reminders = services.plantReminders.loadReminders(_scope);
+
+        final now = DateTime.now();
+
+        for (final reminder in reminders) {
+          if (!reminder.isCompleted && reminder.scheduledAt.isAfter(now)) {
+            await services.notifications.scheduleReminder(reminder);
+          }
+        }
+
+        await services.reminderSettings.setRemindersEnabled(_scope, true);
+
+        if (!mounted) return;
+
+        setState(() => _remindersEnabled = true);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.reminderNotificationsEnabled)),
+        );
+      } else {
+        final reminders = services.plantReminders.loadReminders(_scope);
+
+        for (final reminder in reminders) {
+          await services.notifications.cancelReminder(reminder.id);
+        }
+
+        await services.reminderSettings.setRemindersEnabled(_scope, false);
+
+        if (!mounted) return;
+
+        setState(() => _remindersEnabled = false);
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(strings.reminderNotificationsDisabled)),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(strings.reminderPermissionDenied)));
+    } finally {
+      if (mounted) {
+        setState(() => _updating = false);
+      }
+    }
+  }
+
+  Future<void> _showNotificationSettingsDialog(AppLocalizations strings) async {
+    await showDialog<void>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(strings.reminderSettingsTitle),
+            content: Text(strings.reminderPermissionDenied),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(strings.cancel),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  openAppSettings();
+                },
+                child: Text(strings.openSettings),
+              ),
+            ],
+          ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +251,18 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.notifications_none_rounded),
                   title: Text(strings.notifications),
+                  subtitle: Text(strings.reminderNotificationsSubtitle),
+                  trailing:
+                      _loading
+                          ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                          : Switch(
+                            value: _remindersEnabled,
+                            onChanged: _updating ? null : _toggleReminders,
+                          ),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -189,3 +365,5 @@ class _Heading extends StatelessWidget {
     );
   }
 }
+
+

@@ -1,8 +1,10 @@
-import 'package:firebase_auth/firebase_auth.dart';
+﻿import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
+import '../../app/app.dart';
 import '../../l10n/app_localizations.dart';
+import '../auth/auth_screen.dart';
 import '../home/home_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 
@@ -25,17 +27,52 @@ class _SplashScreenState extends State<SplashScreen> {
 
       if (!mounted) return;
 
-      final destination =
-          user != null ? const HomeScreen() : const OnboardingScreen();
+      Widget destination;
 
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute<void>(builder: (_) => destination));
+      if (user == null) {
+        destination = const OnboardingScreen();
+      } else if (user.isAnonymous) {
+        // Guest sessions remain unaffected by authenticated session timeout.
+        destination = const HomeScreen();
+      } else {
+        final services =
+            context.findAncestorWidgetOfExactType<AppServicesScope>();
+
+        // Validate the stored session when running inside the real app.
+        // Standalone splash tests without AppServicesScope retain their
+        // existing Firebase-authentication routing behavior.
+        if (services == null) {
+          destination = const HomeScreen();
+        } else {
+          final valid =
+              await services.services.security.isAuthenticated();
+
+          if (!mounted) return;
+
+          if (valid) {
+            destination = const HomeScreen();
+          } else {
+            await services.services.security.signOut();
+
+            if (!mounted) return;
+
+            destination = AuthScreen(auth: auth);
+          }
+        }
+      }
+
+      if (!mounted) return;
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => destination),
+      );
     } catch (_) {
       if (!mounted) return;
 
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const OnboardingScreen()),
+        MaterialPageRoute<void>(
+          builder: (_) => const OnboardingScreen(),
+        ),
       );
     }
   }
@@ -181,3 +218,4 @@ class _Glow extends StatelessWidget {
     );
   }
 }
+
