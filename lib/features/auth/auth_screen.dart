@@ -26,11 +26,10 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _obscurePassword = true;
   bool _isSigningIn = false;
   bool _isSendingReset = false;
-  bool _isContinuingAsGuest = false;
 
   FirebaseAuth get _auth => widget.auth ?? FirebaseAuth.instance;
 
-  bool get _isBusy => _isSigningIn || _isSendingReset || _isContinuingAsGuest;
+  bool get _isBusy => _isSigningIn || _isSendingReset;
 
   LoginAttemptGuard? _loginGuard;
   String? _guardEmail;
@@ -221,34 +220,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _continueAsGuest() async {
-    if (_isBusy) return;
-
-    setState(() => _isContinuingAsGuest = true);
-
-    try {
-      await _auth.signOut();
-
-      if (!mounted) return;
-
-      final services = context.findAncestorWidgetOfExactType<AppServicesScope>();
-      await services?.services.security.endSession();
-      if (!mounted) return;
-
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
-        (route) => false,
-      );
-    } catch (_) {
-      if (!mounted) return;
-      _showMessage(_l10n.unableToSwitchGuest);
-    } finally {
-      if (mounted) {
-        setState(() => _isContinuingAsGuest = false);
-      }
-    }
-  }
-
   void _openCreateAccount() {
     if (_isBusy) return;
 
@@ -397,22 +368,6 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
-
-                      Center(
-                        child: TextButton(
-                          onPressed: _isBusy ? null : _continueAsGuest,
-                          child:
-                              _isContinuingAsGuest
-                                  ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                  : Text(l10n.continueAsGuest),
-                        ),
-                      ),
                       const SizedBox(height: 12),
 
                       Row(
@@ -470,6 +425,8 @@ class PlantMark extends StatelessWidget {
     );
   }
 }
+
+
 
 
 

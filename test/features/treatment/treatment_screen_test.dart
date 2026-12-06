@@ -69,7 +69,7 @@ void main() {
       expect(find.text(l10n.treatmentTitle), findsOneWidget);
       expect(find.text(l10n.treatmentGeneralTitle), findsOneWidget);
       expect(find.text(l10n.treatmentGeneralDescription), findsOneWidget);
-      expect(find.text(l10n.treatmentGeneralNotice), findsOneWidget);
+      expect(find.text(l10n.treatmentGeneralNotice), findsNothing);
 
       expect(find.text(l10n.treatmentGeneralStep1), findsOneWidget);
       expect(find.text(l10n.treatmentGeneralStep2), findsOneWidget);
@@ -117,8 +117,17 @@ void main() {
 
       final firstStep = find.text(l10n.treatmentGeneralStep1);
 
-      await tester.ensureVisible(firstStep);
-      await tester.tap(firstStep);
+      final stepCard = find.ancestor(
+        of: firstStep,
+        matching: find.byType(InkWell),
+      );
+
+      expect(stepCard, findsOneWidget);
+
+      await Scrollable.ensureVisible(tester.element(stepCard), alignment: 0.5);
+      await tester.pumpAndSettle();
+
+      await tester.tap(stepCard);
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.treatmentStepsCompleted(1, 4)), findsOneWidget);
@@ -135,7 +144,7 @@ void main() {
 
       expect(find.text(l10n.treatmentTitle), findsOneWidget);
       expect(find.text(l10n.treatmentGeneralTitle), findsOneWidget);
-      expect(find.text(l10n.treatmentSafetyNotice), findsOneWidget);
+      expect(find.text(l10n.treatmentSafetyNotice), findsNothing);
       expect(find.text(l10n.treatmentStartPlan), findsOneWidget);
     });
 
@@ -174,7 +183,7 @@ void main() {
 
       expect(find.text('Unsupported_Tomato_Class'), findsOneWidget);
       expect(find.text(l10n.treatmentUnsupportedDescription), findsOneWidget);
-      expect(find.text(l10n.treatmentGeneralNotice), findsOneWidget);
+      expect(find.text(l10n.treatmentGeneralNotice), findsNothing);
       expect(find.text(l10n.treatmentGeneralStep1), findsOneWidget);
     });
   });

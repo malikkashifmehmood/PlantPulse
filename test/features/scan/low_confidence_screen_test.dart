@@ -74,7 +74,12 @@ void main() {
       expect(diagnoses.single.result, 'Early Blight');
       expect(diagnoses.single.confidence, 0.36);
 
-      expect(find.text('36%'), findsOneWidget);
+      expect(find.text('Not sure'), findsOneWidget);
+      expect(find.text('Plant name'), findsOneWidget);
+      expect(find.text('Plant species'), findsOneWidget);
+      expect(find.text('Tomato Plant'), findsOneWidget);
+      expect(find.text('Tomato'), findsOneWidget);
+      expect(find.text('Ask PlantDoctor'), findsOneWidget);
       expect(
         find.text('Low-confidence result saved to this plant\'s history'),
         findsOneWidget,
@@ -118,7 +123,11 @@ void main() {
       final diagnoses = services.diagnoses.loadDiagnoses('unassigned-user');
 
       expect(diagnoses, isEmpty);
-      expect(find.text('36%'), findsOneWidget);
+      expect(find.text('Not sure'), findsOneWidget);
+      expect(find.text('Plant name'), findsOneWidget);
+      expect(find.text('Plant species'), findsOneWidget);
+      expect(find.text('Not selected'), findsNWidgets(2));
+      expect(find.text('Ask PlantDoctor'), findsOneWidget);
       expect(find.text('Save prediction'), findsNothing);
     },
   );

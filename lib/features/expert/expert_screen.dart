@@ -105,6 +105,21 @@ class _ExpertScreenState extends State<ExpertScreen> {
       return;
     }
 
+    final validationIssue = _assistant!.getInputValidationIssue(
+      text,
+      conversation: List<PlantAssistantMessage>.unmodifiable(_messages),
+    );
+
+    if (validationIssue == 'invalid') {
+      _showMessage(l10n.expertInputInvalid);
+      return;
+    }
+
+    if (validationIssue == 'unrelated') {
+      _showMessage(l10n.expertInputUnrelated);
+      return;
+    }
+
     final now = DateTime.now();
     final messageId = now.microsecondsSinceEpoch.toString();
 
@@ -132,6 +147,7 @@ class _ExpertScreenState extends State<ExpertScreen> {
       final reply = _assistant!.getReply(
         text,
         conversation: List<PlantAssistantMessage>.unmodifiable(_messages),
+        localeName: l10n.localeName,
       );
 
       final assistantMessage = PlantAssistantMessage(
@@ -227,6 +243,7 @@ class _ExpertScreenState extends State<ExpertScreen> {
           conversation: List<PlantAssistantMessage>.unmodifiable(
             _messages.take(lastUserIndex + 1),
           ),
+          localeName: AppLocalizations.of(context).localeName,
         );
 
         final assistantMessage = PlantAssistantMessage(
@@ -345,10 +362,11 @@ class _ExpertScreenState extends State<ExpertScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return PlantPulseScaffold(
-      currentIndex: 0,
-      showBottomNavigation: false,
+      currentIndex: 3,
+      showBottomNavigation: !keyboardVisible,
       child: Column(
         children: [
           Padding(
@@ -449,43 +467,45 @@ class _ExpertScreenState extends State<ExpertScreen> {
     }
 
     if (_messages.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.spa_rounded,
-                size: 46,
-                color: PlantPulseColors.green,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                l10n.expertEmptyTitle,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  color: PlantPulseColors.ink,
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.spa_rounded,
+                  size: 46,
+                  color: PlantPulseColors.green,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n.expertEmptyDescription,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: PlantPulseColors.muted,
+                const SizedBox(height: 14),
+                Text(
+                  l10n.expertEmptyTitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: PlantPulseColors.ink,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  l10n.expertEmptyDescription,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.5,
+                    color: PlantPulseColors.muted,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
     }
-
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
@@ -671,3 +691,4 @@ class _MessageBubble extends StatelessWidget {
     );
   }
 }
+

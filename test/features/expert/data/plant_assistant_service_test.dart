@@ -130,4 +130,47 @@ void main() {
   test('handles empty input', () {
     expect(service.getReply(''), contains('Please describe'));
   });
+
+  test('accepts relevant Urdu plant-health questions', () {
+    expect(
+      service.getInputValidationIssue('میرے ٹماٹر کے پتے پیلے ہو رہے ہیں'),
+      isNull,
+    );
+    expect(
+      service.getInputValidationIssue('پودے کے پتوں پر بھورے دھبے ہیں'),
+      isNull,
+    );
+  });
+
+  test('rejects unrelated Urdu questions', () {
+    expect(service.getInputValidationIssue('آج موسم کیسا ہے؟'), 'unrelated');
+  });
+
+  test('responds to Urdu disease questions in Urdu', () {
+    final reply = service.getReply(
+      'میرے ٹماٹر کے پتوں پر بھورے دھبے ہیں',
+      localeName: 'ur',
+    );
+
+    expect(reply, contains('پتوں پر دھبے'));
+    expect(reply, contains('ابتدائی جھلساؤ'));
+    expect(reply, isNot(contains('I am not confident enough')));
+  });
+
+  test('provides Urdu watering guidance', () {
+    final reply = service.getReply(
+      'ٹماٹر کے پودے کو پانی کیسے دوں؟',
+      localeName: 'ur',
+    );
+
+    expect(reply, contains('مٹی'));
+    expect(reply, contains('پانی'));
+  });
+
+  test('responds to Urdu greetings in Urdu', () {
+    final reply = service.getReply('سلام', localeName: 'ur');
+
+    expect(reply, contains('وعلیکم السلام'));
+    expect(reply, isNot(contains('Hello!')));
+  });
 }

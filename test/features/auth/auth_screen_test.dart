@@ -1,9 +1,7 @@
-import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+﻿import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mock_exceptions/mock_exceptions.dart';
 import 'package:plantpulse/features/auth/auth_screen.dart';
-import 'package:plantpulse/features/home/home_screen.dart';
 import 'package:plantpulse/l10n/app_localizations.dart';
 
 void main() {
@@ -27,14 +25,14 @@ void main() {
       return auth;
     }
 
-    testWidgets('displays the login form', (tester) async {
+    testWidgets('displays the login form without Guest Mode', (tester) async {
       await openAuthScreen(tester);
 
       expect(find.text('Welcome back'), findsOneWidget);
       expect(find.text('Email'), findsOneWidget);
       expect(find.text('Password'), findsOneWidget);
       expect(find.text('Sign In'), findsOneWidget);
-      expect(find.text('Continue as Guest'), findsOneWidget);
+      expect(find.text('Continue as Guest'), findsNothing);
     });
 
     testWidgets('shows validation errors for empty fields', (tester) async {
@@ -109,64 +107,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(auth.currentUser, isNotNull);
-    });
-
-    testWidgets('signs out the existing user before entering Guest mode', (
-      tester,
-    ) async {
-      final existingUser = MockUser(
-        uid: 'previous-account',
-        email: 'previous@example.com',
-      );
-      final auth = MockFirebaseAuth(mockUser: existingUser, signedIn: true);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: AuthScreen(auth: auth),
-        ),
-      );
-
-      expect(auth.currentUser?.uid, 'previous-account');
-
-      await tester.ensureVisible(find.text('Continue as Guest'));
-      await tester.tap(find.text('Continue as Guest'));
-      await tester.pumpAndSettle();
-
-      expect(auth.currentUser, isNull);
-      expect(find.byType(HomeScreen), findsOneWidget);
-    });
-
-    testWidgets('does not enter Guest mode when sign-out fails', (
-      tester,
-    ) async {
-      final existingUser = MockUser(
-        uid: 'previous-account',
-        email: 'previous@example.com',
-      );
-      final auth = MockFirebaseAuth(mockUser: existingUser, signedIn: true);
-
-      whenCalling(
-        Invocation.method(#signOut, null),
-      ).on(auth).thenThrow(Exception('Simulated sign-out failure'));
-
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: AuthScreen(auth: auth),
-        ),
-      );
-
-      await tester.ensureVisible(find.text('Continue as Guest'));
-      await tester.tap(find.text('Continue as Guest'));
-      await tester.pumpAndSettle();
-
-      expect(auth.currentUser?.uid, 'previous-account');
-      expect(find.byType(HomeScreen), findsNothing);
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.text('Continue as Guest'), findsOneWidget);
+      expect(auth.currentUser?.uid, 'test-user');
     });
   });
 }

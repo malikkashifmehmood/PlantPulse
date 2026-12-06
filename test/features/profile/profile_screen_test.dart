@@ -1,4 +1,4 @@
-import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+﻿import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,12 +98,10 @@ void main() {
 
       await openProfile(tester, auth: auth);
 
-      expect(find.text('Plants'), findsNWidgets(2));
-      expect(find.text('Scans'), findsOneWidget);
-      expect(find.text('0'), findsNWidgets(2));
-      expect(find.text('24'), findsNothing);
-      expect(find.text('86'), findsNothing);
-      expect(find.text('12'), findsNothing);
+      expect(find.text('Plants'), findsOneWidget);
+      expect(find.text('Scans'), findsNothing);
+      expect(find.text('empty@example.com'), findsOneWidget);
+      expect(find.text('0'), findsNothing);
     });
 
     testWidgets('keeps profile navigation and sign-out controls', (
@@ -121,9 +119,9 @@ void main() {
 
       await openProfile(tester, auth: auth);
 
-      expect(find.text('Scan history'), findsOneWidget);
-      expect(find.text('Ask an expert'), findsOneWidget);
-      expect(find.text('Settings & privacy'), findsOneWidget);
+      expect(find.text('Scan history'), findsNothing);
+      expect(find.text('Ask AI Assistant'), findsNothing);
+      expect(find.text('Settings'), findsOneWidget);
       expect(find.text('Sign out'), findsOneWidget);
     });
 
@@ -158,3 +156,4 @@ void main() {
     });
   });
 }
+

@@ -78,11 +78,27 @@ class PlantPulseApiException implements Exception {
   String toString() => message;
 }
 
+class PlantPulseImageRejected implements Exception {
+  final double confidence;
+
+  const PlantPulseImageRejected(this.confidence);
+
+  @override
+  String toString() => 'This image was not accepted as a tomato leaf.';
+}
+
 class PlantPulseApi {
   static const String modelAsset =
       'assets/models/plantpulse_finetuned_best.tflite';
 
   static const String classNamesAsset = 'assets/models/class_names.json';
+
+  static const String validatorAsset =
+      'assets/models/tomato_leaf_validator.tflite';
+
+  static const double tomatoLeafAcceptanceThreshold = 0.60;
+  static const int validatorClasses = 3;
+  static const int tomatoLeafClassIndex = 2;
 
   static const int imageWidth = 224;
   static const int imageHeight = 224;
@@ -99,6 +115,7 @@ class PlantPulseApi {
       'outside the training dataset.';
 
   Future<Interpreter>? _interpreterFuture;
+  Future<Interpreter>? _validatorInterpreterFuture;
   Future<List<String>>? _classNamesFuture;
 
   // Keep inference sequential because the interpreter is shared.
@@ -154,6 +171,81 @@ class PlantPulseApi {
       throw const PlantPulseApiException(
         'Could not load the on-device AI model.',
       );
+    }
+  }
+
+  Future<Interpreter> _loadValidatorInterpreter() async {
+    final future =
+        _validatorInterpreterFuture ??= _createValidatorInterpreter();
+
+    try {
+      return await future;
+    } catch (_) {
+      if (identical(_validatorInterpreterFuture, future)) {
+        _validatorInterpreterFuture = null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<Interpreter> _createValidatorInterpreter() async {
+    try {
+      final interpreter = await Interpreter.fromAsset(validatorAsset);
+
+      final inputShape = interpreter.getInputTensor(0).shape;
+      final outputShape = interpreter.getOutputTensor(0).shape;
+
+      if (!_sameShape(inputShape, [1, imageHeight, imageWidth, 3]) ||
+          !_sameShape(outputShape, [1, validatorClasses])) {
+        interpreter.close();
+        throw const PlantPulseApiException(
+          'The tomato-leaf validator has an unexpected input or output shape.',
+        );
+      }
+
+      return interpreter;
+    } on PlantPulseApiException {
+      rethrow;
+    } catch (_) {
+      throw const PlantPulseApiException(
+        'Could not load the tomato-leaf image validator.',
+      );
+    }
+  }
+
+  Future<void> _validateTomatoLeaf(Float32List input) async {
+    final interpreter = await _loadValidatorInterpreter();
+    final output = Float32List(validatorClasses);
+
+    try {
+      interpreter.run(input, output);
+    } catch (_) {
+      throw const PlantPulseApiException(
+        'The tomato-leaf image check could not be completed.',
+      );
+    }
+
+    var sum = 0.0;
+
+    for (final value in output) {
+      if (!value.isFinite || value < 0 || value > 1) {
+        throw const PlantPulseApiException(
+          'The image validator returned invalid results.',
+        );
+      }
+      sum += value;
+    }
+
+    if ((sum - 1.0).abs() > 0.001) {
+      throw const PlantPulseApiException(
+        'The image validator returned an invalid probability distribution.',
+      );
+    }
+
+    final tomatoLeafConfidence = output[tomatoLeafClassIndex].toDouble();
+
+if (tomatoLeafConfidence < tomatoLeafAcceptanceThreshold) {
+      throw PlantPulseImageRejected(tomatoLeafConfidence);
     }
   }
 
@@ -224,6 +316,10 @@ class PlantPulseApi {
       final bytes = await imageFile.readAsBytes();
 
       final input = await _prepareImage(bytes);
+
+      // Reject unsuitable images before disease-model inference.
+      await _validateTomatoLeaf(input);
+
       final interpreter = await _loadInterpreter();
       final classNames = await _loadClassNames();
 

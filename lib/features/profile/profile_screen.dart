@@ -1,4 +1,5 @@
-﻿import 'package:firebase_auth/firebase_auth.dart';
+﻿
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
@@ -7,8 +8,6 @@ import '../../app/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/plantpulse_scaffold.dart';
 import '../auth/auth_screen.dart';
-import '../expert/expert_screen.dart';
-import '../history/history_screen.dart';
 import '../settings/settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -22,15 +21,12 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _signingOut = false;
-  bool _statsLoaded = false;
-  bool _statsUnavailable = false;
-
-  int _plantCount = 0;
-  int _diagnosisCount = 0;
+  bool _editingProfile = false;
+  bool _plantCountLoaded = false;
+  int? _plantCount;
 
   FirebaseAuth? get _auth {
     if (widget.auth != null) return widget.auth;
-
     if (Firebase.apps.isEmpty) return null;
 
     try {
@@ -44,60 +40,107 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    if (_statsLoaded) return;
-    _statsLoaded = true;
+    if (_plantCountLoaded) return;
+    _plantCountLoaded = true;
 
-    _loadProfileStats();
-  }
+    final scope = _auth?.currentUser?.uid ?? 'guest';
 
-  void _loadProfileStats() {
     try {
-      final scope = _auth?.currentUser?.uid ?? 'guest';
-      final services = AppServicesScope.of(context);
-
-      _plantCount = services.plants.loadPlants(scope).length;
-      _diagnosisCount = services.diagnoses.loadDiagnoses(scope).length;
-    } catch (error, stackTrace) {
-      debugPrint('PlantPulse profile statistics failed: ${error.runtimeType}');
-      debugPrintStack(stackTrace: stackTrace);
-      _statsUnavailable = true;
+      _plantCount = AppServicesScope.of(context).plants.loadPlants(scope).length;
+    } catch (_) {
+      _plantCount = 0;
     }
   }
 
   String _displayName(User? user, AppLocalizations l10n) {
-    if (user == null || user.isAnonymous) {
-      return l10n.profileGuest;
-    }
+    if (user == null || user.isAnonymous) return l10n.profileGuest;
 
     final name = user.displayName?.trim();
-    if (name != null && name.isNotEmpty) {
-      return name;
-    }
+    if (name != null && name.isNotEmpty) return name;
 
     final email = user.email?.trim();
-    if (email != null && email.isNotEmpty) {
-      return email.split('@').first;
-    }
+    if (email != null && email.isNotEmpty) return email.split('@').first;
 
     return l10n.profileUser;
   }
 
   String _displayEmail(User? user, AppLocalizations l10n) {
-    if (user == null || user.isAnonymous) {
-      return l10n.profileGuestAccount;
+    if (user == null || user.isAnonymous) return l10n.profileGuestAccount;
+    return user.email ?? l10n.profileEmailUnavailable;
+  }
+
+  Future<void> _editProfile() async {
+    if (_editingProfile) return;
+
+    final user = _auth?.currentUser;
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).profileAuthUnavailable),
+        ),
+      );
+      return;
     }
 
-    return user.email ?? l10n.profileEmailUnavailable;
+    final updatedName = await showDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => _EditProfileDialog(
+        initialName: user.displayName ?? '',
+      ),
+    );
+
+    // Dismissing the dialog by tapping outside or pressing Back
+    // cancels the edit without changing the Firebase profile.
+    if (!mounted ||
+        updatedName == null ||
+        updatedName.trim().isEmpty) {
+      return;
+    }
+
+    setState(() => _editingProfile = true);
+
+    try {
+      await user.updateDisplayName(updatedName.trim());
+      await user.reload();
+
+      if (!mounted) return;
+      setState(() => _editingProfile = false);
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+
+      setState(() => _editingProfile = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message ?? error.code)),
+      );
+    } catch (error) {
+      debugPrint('PLANTPULSE_PROFILE: Profile update failed: $error');
+
+      if (!mounted) return;
+
+      setState(() => _editingProfile = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context).profileAuthUnavailable,
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _signOut() async {
     if (_signingOut) return;
 
     final auth = _auth;
+    final user = auth?.currentUser;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
 
-    if (auth == null) {
+    if (auth == null || user == null) {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.profileAuthUnavailable)),
       );
@@ -105,33 +148,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final services = AppServicesScope.of(context);
+    final uid = user.uid;
 
     setState(() => _signingOut = true);
 
     try {
-      await auth.signOut();
-
-      var localCleanupFailed = false;
-
-      try {
+      if (widget.auth != null) {
+        await auth.signOut();
+        await services.security.session.endSession(uid: uid);
+      } else {
         await services.security.signOut();
-      } catch (_) {
-        localCleanupFailed = true;
       }
 
       if (!mounted) return;
 
       Navigator.of(context).pushAndRemoveUntil<void>(
-        MaterialPageRoute<void>(builder: (_) => AuthScreen(auth: widget.auth)),
+        MaterialPageRoute<void>(
+          builder: (_) => AuthScreen(auth: widget.auth),
+        ),
         (route) => false,
       );
+    } catch (error) {
+      debugPrint('PLANTPULSE_PROFILE: Sign out failed: $error');
 
-      if (localCleanupFailed) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.profileCleanupWarning)),
-        );
-      }
-    } catch (_) {
       if (!mounted) return;
 
       setState(() => _signingOut = false);
@@ -217,44 +256,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Icon(
-                          Icons.verified_user_rounded,
-                          color: PlantPulseColors.green,
+                        IconButton(
+                          tooltip: 'Edit profile',
+                          onPressed: _editingProfile ? null : _editProfile,
+                          icon: _editingProfile
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.edit_outlined,
+                                  color: PlantPulseColors.green,
+                                ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _Stat(
-                          value: _statsUnavailable ? '-' : '$_plantCount',
-                          label: l10n.profilePlants,
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: PlantPulseColors.line),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: PlantPulseColors.mint,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.local_florist_outlined,
+                            color: PlantPulseColors.green,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _Stat(
-                          value: _statsUnavailable ? '-' : '$_diagnosisCount',
-                          label: l10n.profileScans,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            l10n.profilePlants,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                        if ((_plantCount ?? 0) > 0)
+                          Text(
+                            '$_plantCount',
+                            style: const TextStyle(
+                              color: PlantPulseColors.green,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  _MenuCard(
-                    icon: Icons.history_rounded,
-                    title: l10n.profileScanHistory,
-                    onTap: () => _openScreen(const HistoryScreen()),
-                  ),
-                  const SizedBox(height: 8),
-                  _MenuCard(
-                    icon: Icons.support_agent_rounded,
-                    title: l10n.profileAskExpert,
-                    onTap: () => _openScreen(const ExpertScreen()),
-                  ),
-                  const SizedBox(height: 8),
                   _MenuCard(
                     icon: Icons.settings_outlined,
                     title: l10n.profileSettingsPrivacy,
@@ -263,14 +328,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 18),
                   OutlinedButton.icon(
                     onPressed: _signingOut ? null : _signOut,
-                    icon:
-                        _signingOut
-                            ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                            : const Icon(Icons.logout_rounded),
+                    icon: _signingOut
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.logout_rounded),
                     label: Text(
                       _signingOut
                           ? l10n.profileSigningOut
@@ -287,34 +351,69 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
+/// The dialog owns its controller so it remains alive until
+/// the dialog widget is actually disposed.
+class _EditProfileDialog extends StatefulWidget {
+  const _EditProfileDialog({required this.initialName});
 
-  final String value;
-  final String label;
+  final String initialName;
+
+  @override
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<_EditProfileDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final value = _controller.text.trim();
+
+    if (value.isEmpty) return;
+
+    Navigator.of(context).pop(value);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 10,
-                color: PlantPulseColors.muted,
-              ),
-            ),
-          ],
+    return AlertDialog(
+      title: Text(AppLocalizations.of(context).profileTitle),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: AppLocalizations.of(context).profileUser,
+          prefixIcon: const Icon(Icons.person_outline_rounded),
         ),
+        onSubmitted: (_) => _save(),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            MaterialLocalizations.of(context).cancelButtonLabel,
+          ),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: Text(
+            MaterialLocalizations.of(context).saveButtonLabel,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -336,7 +435,10 @@ class _MenuCard extends StatelessWidget {
       child: ListTile(
         onTap: onTap,
         leading: Icon(icon, color: PlantPulseColors.green),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
         trailing: const Icon(Icons.chevron_right_rounded),
       ),
     );

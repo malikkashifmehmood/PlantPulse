@@ -7,6 +7,7 @@ import '../../app/app_theme.dart';
 import '../../core/models/plant.dart';
 import '../../l10n/app_localizations.dart';
 import '../diagnosis/diagnosis_screen.dart';
+import '../history/diagnosis_symptoms.dart';
 import '../scan/low_confidence_screen.dart';
 import 'view_models/prediction_view_model.dart';
 
@@ -53,6 +54,29 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     if (!mounted) return;
 
     final prediction = _viewModel.prediction;
+    final rejection = _viewModel.rejection;
+
+    if (rejection != null) {
+      _navigated = true;
+
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+
+      if (!mounted) return;
+
+      await Navigator.pushReplacement(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => LowConfidenceScreen(
+            imageFile: widget.imageFile,
+            prediction: null,
+            plant: widget.plant,
+            validatorRejected: true,
+          ),
+        ),
+      );
+
+      return;
+    }
 
     if (prediction == null) return;
 
@@ -84,16 +108,6 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       context,
       MaterialPageRoute<void>(builder: (_) => destination),
     );
-  }
-
-  // Display only: turns raw model labels such as "Tomato___Late_blight"
-  // into "Tomato - Late blight". The underlying value is never changed.
-  String _readableLabel(String raw) {
-    return raw
-        .replaceAll('___', ' - ')
-        .replaceAll('_', ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
   }
 
   @override
@@ -181,27 +195,28 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                               ],
                             ),
                             child: ClipRRect(
-                            borderRadius: BorderRadius.circular(26),
-                            child: Image.file(
-                              widget.imageFile,
-                              width: imageSize,
-                              height: imageSize,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) {
-                                return Container(
-                                  width: imageSize,
-                                  height: imageSize,
-                                  color: Theme.of(context).colorScheme.surface,
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.broken_image_outlined,
-                                    size: 56,
-                                    color: PlantPulseColors.muted,
-                                  ),
-                                );
-                              },
+                              borderRadius: BorderRadius.circular(26),
+                              child: Image.file(
+                                widget.imageFile,
+                                width: imageSize,
+                                height: imageSize,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) {
+                                  return Container(
+                                    width: imageSize,
+                                    height: imageSize,
+                                    color:
+                                        Theme.of(context).colorScheme.surface,
+                                    alignment: Alignment.center,
+                                    child: const Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 56,
+                                      color: PlantPulseColors.muted,
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
-                          ),
                           ),
                           const SizedBox(height: 28),
                           Text(
@@ -308,7 +323,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                _readableLabel(prediction.displayName),
+                                localizedDiseaseName(
+                                  prediction.displayName,
+                                  AppLocalizations.of(context),
+                                ),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontSize: 16,

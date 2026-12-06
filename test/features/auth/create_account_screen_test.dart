@@ -1,7 +1,6 @@
-import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
+﻿import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mock_exceptions/mock_exceptions.dart';
 import 'package:plantpulse/features/auth/create_account_screen.dart';
 import 'package:plantpulse/features/home/home_screen.dart';
 import 'package:plantpulse/l10n/app_localizations.dart';
@@ -53,7 +52,7 @@ void main() {
       expect(find.text('Password'), findsOneWidget);
       expect(find.text('Confirm password'), findsOneWidget);
       expect(find.text('Create Account'), findsOneWidget);
-      expect(find.text('Continue as Guest'), findsOneWidget);
+      expect(find.text('Continue as Guest'), findsNothing);
       expect(find.text('Already have an account? Sign in'), findsOneWidget);
     });
 
@@ -182,52 +181,8 @@ void main() {
       expect(find.text('Create account'), findsNothing);
     });
 
-    testWidgets('signs out the existing user before entering Guest mode', (
-      tester,
-    ) async {
-      final existingUser = MockUser(
-        uid: 'previous-account',
-        email: 'previous@example.com',
-      );
-      mockAuth = MockFirebaseAuth(mockUser: existingUser, signedIn: true);
-
-      await openCreateAccountScreen(tester);
-
-      expect(mockAuth.currentUser?.uid, 'previous-account');
-
-      final guestButton = find.text('Continue as Guest');
-      await tester.ensureVisible(guestButton);
-      await tester.tap(guestButton);
-      await tester.pumpAndSettle();
-
-      expect(mockAuth.currentUser, isNull);
-      expect(find.byType(HomeScreen), findsOneWidget);
-    });
-
-    testWidgets('does not enter Guest mode when sign-out fails', (
-      tester,
-    ) async {
-      final existingUser = MockUser(
-        uid: 'previous-account',
-        email: 'previous@example.com',
-      );
-      mockAuth = MockFirebaseAuth(mockUser: existingUser, signedIn: true);
-
-      whenCalling(
-        Invocation.method(#signOut, null),
-      ).on(mockAuth).thenThrow(Exception('Simulated sign-out failure'));
-
-      await openCreateAccountScreen(tester);
-
-      final guestButton = find.text('Continue as Guest');
-      await tester.ensureVisible(guestButton);
-      await tester.tap(guestButton);
-      await tester.pumpAndSettle();
-
-      expect(mockAuth.currentUser?.uid, 'previous-account');
-      expect(find.byType(HomeScreen), findsNothing);
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.text('Continue as Guest'), findsOneWidget);
-    });
   });
 }
+
+
+

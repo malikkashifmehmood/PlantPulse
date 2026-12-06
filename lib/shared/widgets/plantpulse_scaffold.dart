@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 import '../../features/alerts/alerts_screen.dart';
+import '../../features/expert/expert_screen.dart';
+import '../../features/history/history_screen.dart';
 import '../../features/home/home_screen.dart';
-import '../../features/plants/plants_screen.dart';
 import '../../features/profile/profile_screen.dart';
-import '../../features/scan/scan_screen.dart';
 import '../../l10n/app_localizations.dart';
 
 class PlantPulseScaffold extends StatelessWidget {
@@ -22,16 +22,22 @@ class PlantPulseScaffold extends StatelessWidget {
 
   static const pages = [
     HomeScreen(),
-    PlantsScreen(),
-    ScanScreen(),
+    HistoryScreen(),
     AlertsScreen(),
+    ExpertScreen(),
     ProfileScreen(),
   ];
 
   void _select(BuildContext context, int index) {
-    Navigator.of(
-      context,
-    ).pushReplacement(MaterialPageRoute(builder: (_) => pages[index]));
+    if (index < 0 || index >= pages.length || index == currentIndex) {
+      return;
+    }
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => pages[index],
+      ),
+    );
   }
 
   @override
@@ -39,41 +45,99 @@ class PlantPulseScaffold extends StatelessWidget {
     final strings = AppLocalizations.of(context);
 
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(child: child),
-      bottomNavigationBar:
-          showBottomNavigation
-              ? NavigationBar(
-                selectedIndex: currentIndex,
-                onDestinationSelected: (index) => _select(context, index),
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.home_outlined),
-                    selectedIcon: const Icon(Icons.home_rounded),
-                    label: strings.navHome,
+      bottomNavigationBar: showBottomNavigation
+          ? Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  top: BorderSide(
+                    color: PlantPulseColors.line.withValues(alpha: 0.8),
+                    width: 1,
                   ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.local_florist_outlined),
-                    selectedIcon: const Icon(Icons.local_florist_rounded),
-                    label: strings.navPlants,
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    backgroundColor: Colors.white,
+                    indicatorColor: PlantPulseColors.mint,
+                    elevation: 0,
+                    height: 68,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysShow,
+                    iconTheme:
+                        WidgetStateProperty.resolveWith<IconThemeData>(
+                      (states) {
+                        final selected =
+                            states.contains(WidgetState.selected);
+
+                        return IconThemeData(
+                          size: selected ? 23 : 22,
+                          color: selected
+                              ? PlantPulseColors.green
+                              : PlantPulseColors.muted,
+                        );
+                      },
+                    ),
+                    labelTextStyle:
+                        WidgetStateProperty.resolveWith<TextStyle>(
+                      (states) {
+                        final selected =
+                            states.contains(WidgetState.selected);
+
+                        return TextStyle(
+                          fontSize: 8.5,
+                          height: 1.0,
+                          letterSpacing: -0.2,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w600,
+                          color: selected
+                              ? PlantPulseColors.green
+                              : PlantPulseColors.muted,
+                        );
+                      },
+                    ),
                   ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.center_focus_weak_rounded),
-                    selectedIcon: const Icon(Icons.center_focus_strong_rounded),
-                    label: strings.navScan,
+                  child: NavigationBar(
+                    selectedIndex: currentIndex,
+                    onDestinationSelected: (index) =>
+                        _select(context, index),
+                    destinations: [
+                      NavigationDestination(
+                        icon: const Icon(Icons.home_outlined),
+                        selectedIcon: const Icon(Icons.home_rounded),
+                        label: strings.navHome,
+                      ),
+                      NavigationDestination(
+                        icon: const Icon(Icons.history_rounded),
+                        selectedIcon: const Icon(Icons.history_rounded),
+                        label: strings.historyTitle,
+                      ),
+                      NavigationDestination(
+                        icon: const Icon(Icons.notifications_none_rounded),
+                        selectedIcon: const Icon(Icons.notifications_rounded),
+                        label: strings.navAlerts,
+                      ),
+                      NavigationDestination(
+                        icon: const Icon(Icons.medical_services_outlined),
+                        selectedIcon:
+                            const Icon(Icons.medical_services_rounded),
+                        label: strings.navAssistant,
+                      ),
+                      NavigationDestination(
+                        icon: const Icon(Icons.person_outline_rounded),
+                        selectedIcon: const Icon(Icons.person_rounded),
+                        label: strings.navProfile,
+                      ),
+                    ],
                   ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.notifications_none_rounded),
-                    selectedIcon: const Icon(Icons.notifications_rounded),
-                    label: strings.navAlerts,
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.person_outline_rounded),
-                    selectedIcon: const Icon(Icons.person_rounded),
-                    label: strings.navProfile,
-                  ),
-                ],
-              )
-              : null,
+                ),
+              ),
+            )
+          : null,
     );
   }
 }
@@ -108,7 +172,10 @@ class PageHeader extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             subtitle!,
-            style: const TextStyle(color: PlantPulseColors.muted, fontSize: 13),
+            style: const TextStyle(
+              color: PlantPulseColors.muted,
+              fontSize: 13,
+            ),
           ),
         ],
       ],
@@ -122,23 +189,15 @@ class PageHeader extends StatelessWidget {
         final narrow = constraints.maxWidth < 400;
 
         if (narrow) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          return Row(
             children: [
-              Row(
-                children: [
-                  if (back)
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                  Expanded(child: _titleContent()),
-                ],
-              ),
-              if (trailing != null) ...[
-                const SizedBox(height: 8),
-                Align(alignment: Alignment.centerRight, child: trailing!),
-              ],
+              if (back)
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+              Expanded(child: _titleContent()),
+              if (trailing != null) trailing!,
             ],
           );
         }
@@ -224,3 +283,4 @@ class PlantIcon extends StatelessWidget {
     );
   }
 }
+

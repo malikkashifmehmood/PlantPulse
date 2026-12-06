@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../app/app.dart';
 import '../../app/app_theme.dart';
@@ -11,7 +12,10 @@ import '../../core/models/plant_diagnosis.dart';
 import '../../core/network/plantpulse_api.dart';
 import '../../l10n/app_localizations.dart';
 import '../expert/expert_screen.dart';
+import '../alerts/plant_reminders_section.dart';
+import '../../core/models/plant_reminder.dart';
 import '../treatment/treatment_screen.dart';
+import '../history/diagnosis_symptoms.dart';
 
 class DiagnosisScreen extends StatefulWidget {
   const DiagnosisScreen({
@@ -68,8 +72,39 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
     });
 
     try {
+      final diagnosisId = DateTime.now().microsecondsSinceEpoch.toString();
+      String? savedImagePath;
+
+      try {
+        final documents = await getApplicationDocumentsDirectory();
+        final imageDirectory = Directory(
+          '${documents.path}${Platform.pathSeparator}plant_images',
+        );
+        await imageDirectory.create(recursive: true);
+
+        final sourcePath = widget.imageFile.path;
+        final dot = sourcePath.lastIndexOf('.');
+        final candidateExtension =
+            dot >= 0 ? sourcePath.substring(dot).toLowerCase() : '.jpg';
+
+        final extension =
+            ['.jpg', '.jpeg', '.png', '.webp'].contains(candidateExtension)
+                ? candidateExtension
+                : '.jpg';
+
+        final safePlantId = plant.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+
+        final destination = File(
+          '${imageDirectory.path}${Platform.pathSeparator}${safePlantId}_$diagnosisId$extension',
+        );
+
+        savedImagePath = (await widget.imageFile.copy(destination.path)).path;
+      } catch (_) {
+        savedImagePath = null;
+      }
+
       final diagnosis = PlantDiagnosis(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: diagnosisId,
         plantId: plant.id,
         plantName: plant.name,
         species: plant.species,
@@ -77,7 +112,10 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
         confidence: _confidence,
         symptoms: const [],
         createdAt: DateTime.now(),
+        imagePath: savedImagePath,
       );
+
+      if (!mounted) return;
 
       await AppServicesScope.of(
         context,
@@ -163,88 +201,102 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
     );
   }
 
-  Widget _buildConfidenceCard(int confidencePercent, AppLocalizations l10n) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 66,
-              height: 66,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CircularProgressIndicator(
-                    value: _confidence,
-                    strokeWidth: 7,
-                    color: PlantPulseColors.green,
-                    backgroundColor: PlantPulseColors.mint,
-                  ),
-                  Text(
-                    '$confidencePercent%',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
-              ),
+  Widget _diagnosisDetail(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 112,
+          child: Text(
+            '$label:',
+            style: const TextStyle(
+              color: PlantPulseColors.muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.diagnosisModelScore,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    l10n.diagnosisModelName(widget.prediction.model),
-                    style: const TextStyle(
-                      color: PlantPulseColors.muted,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _buildNotice(AppLocalizations l10n) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: PlantPulseColors.warningBg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            size: 21,
-            color: PlantPulseColors.warning,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '${widget.prediction.notice} ${l10n.diagnosisNotice}',
-              style: const TextStyle(fontSize: 12, height: 1.5),
+  Widget _buildDiseaseSymptoms(AppLocalizations l10n) {
+    final isUrdu = l10n.localeName == 'ur';
+    final symptoms = typicalDiagnosisSymptoms(
+      widget.prediction.predictedClass,
+      l10n,
+    );
+
+    if (symptoms.isEmpty) {
+      return Align(
+        alignment: isUrdu ? Alignment.centerRight : Alignment.centerLeft,
+        child: Text(
+          l10n.diagnosisNoneAvailable,
+          style: TextStyle(color: PlantPulseColors.muted, fontSize: 13),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment:
+          isUrdu ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        for (final symptom in symptoms)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Directionality(
+              textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: 6,
+                      right: isUrdu ? 0 : 7,
+                      left: isUrdu ? 7 : 0,
+                    ),
+                    child: Icon(
+                      Icons.circle,
+                      size: 6,
+                      color: PlantPulseColors.green,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      symptom,
+                      textAlign: isUrdu ? TextAlign.right : TextAlign.left,
+                      style: const TextStyle(fontSize: 13, height: 1.4),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: PlantPulseColors.mint,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            l10n.diagnosisPlantDoctorGuidance,
+            style: TextStyle(
+              color: Colors.black87,
+              fontSize: 12,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -280,6 +332,26 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
     );
   }
 
+  void _openTreatmentReminder(AppLocalizations l10n) {
+    showDialog<void>(
+      context: context,
+      builder:
+          (_) => PlantRemindersSection(
+            scope: _scope,
+            composerOnly: true,
+            openAddOnLoad: true,
+            initialPlantId: widget.plant?.id,
+            initialReminderType: PlantReminderType.treatment,
+            initialReminderTitle: l10n.diagnosisReminderTitle(
+              localizedDiseaseName(widget.prediction.displayName, l10n),
+            ),
+            initialReminderNotes: l10n.diagnosisReminderNotes(
+              localizedDiseaseName(widget.prediction.displayName, l10n),
+            ),
+          ),
+    );
+  }
+
   Widget _buildActionButtons(AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -292,6 +364,14 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
           ),
         ),
         const SizedBox(height: 10),
+        if (!_isHealthy) ...[
+          OutlinedButton.icon(
+            onPressed: () => _openTreatmentReminder(l10n),
+            icon: const Icon(Icons.notifications_active_outlined),
+            label: Text(l10n.addReminder),
+          ),
+          const SizedBox(height: 10),
+        ],
         Row(
           children: [
             if (widget.plant != null) ...[
@@ -331,7 +411,6 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final plant = widget.plant;
-    final confidencePercent = (_confidence * 100).round();
 
     return Scaffold(
       appBar: AppBar(
@@ -357,55 +436,78 @@ class _DiagnosisScreenState extends State<DiagnosisScreen> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final imageHeight =
-                      (constraints.maxWidth * 0.58)
-                          .clamp(180.0, 280.0)
+                      (constraints.maxWidth * 0.42)
+                          .clamp(125.0, 180.0)
                           .toDouble();
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildImage(imageHeight),
-                      const SizedBox(height: 20),
-                      Text(
-                        widget.prediction.displayName,
-                        style: const TextStyle(
-                          fontSize: 27,
-                          fontWeight: FontWeight.w900,
+                      const SizedBox(height: 14),
+                      if (_isHealthy) ...[
+                        Text(
+                          l10n.diagnosisHealthyLeaf,
+                          style: TextStyle(
+                            color: PlantPulseColors.green,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      _diagnosisDetail(
+                        l10n.diagnosisPlantDisease,
+                        _isHealthy
+                            ? l10n.diagnosisNone
+                            : localizedDiseaseName(
+                              widget.prediction.displayName,
+                              l10n,
+                            ),
+                      ),
+                      const SizedBox(height: 9),
+                      _diagnosisDetail(
+                        l10n.plantsNameLabel,
+                        plant?.name ?? l10n.diagnosisNotSpecified,
+                      ),
+                      const SizedBox(height: 9),
+                      _diagnosisDetail(
+                        l10n.plantsSpeciesLabel,
+                        plant?.species ?? l10n.diagnosisTomato,
+                      ),
+                      const SizedBox(height: 16),
+                      Align(
+                        alignment:
+                            l10n.localeName == 'ur'
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                        child: Text(
+                          l10n.diagnosisSymptomsLabel,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        plant == null
-                            ? l10n.diagnosisAiPrediction
-                            : '${plant.name} • ${plant.species}',
-                        style: const TextStyle(
-                          color: PlantPulseColors.muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                      _buildSaveStatus(l10n),
-                      const SizedBox(height: 20),
-                      _buildConfidenceCard(confidencePercent, l10n),
-                      const SizedBox(height: 22),
-                      Text(
-                        l10n.diagnosisDetails,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 9),
-                      Text(
-                        _isHealthy
-                            ? l10n.diagnosisHealthyDescription
-                            : l10n.diagnosisDiseaseDescription(
-                              widget.prediction.displayName,
+                      if (_isHealthy)
+                        Align(
+                          alignment:
+                              l10n.localeName == 'ur'
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                          child: Text(
+                            l10n.diagnosisNone,
+                            style: TextStyle(
+                              color: PlantPulseColors.muted,
+                              fontSize: 13,
                             ),
-                        style: const TextStyle(height: 1.6, fontSize: 14),
-                      ),
+                          ),
+                        )
+                      else
+                        _buildDiseaseSymptoms(l10n),
+                      _buildSaveStatus(l10n),
                       const SizedBox(height: 18),
-                      _buildNotice(l10n),
-                      const SizedBox(height: 22),
                       _buildActionButtons(l10n),
                     ],
                   );

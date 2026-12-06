@@ -1,5 +1,6 @@
-﻿import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/analysis/data/prediction_repository.dart';
@@ -57,14 +58,10 @@ class AppServices {
     final localStorage = LocalStorageService(sharedPreferences);
     final preferences = AppPreferencesRepository(localStorage);
 
-    final FirebaseAuth? auth = Firebase.apps.isEmpty
-        ? null
-        : FirebaseAuth.instance;
+    final FirebaseAuth? auth =
+        Firebase.apps.isEmpty ? null : FirebaseAuth.instance;
 
-    final security = SecurityService(
-      auth: auth,
-      storage: localStorage,
-    );
+    final security = SecurityService(auth: auth, storage: localStorage);
 
     final plants = PlantRepository(localStorage);
     final diagnoses = DiagnosisRepository(localStorage);
@@ -95,5 +92,38 @@ class AppServices {
       plantAssistantRepository: plantAssistantRepository,
       plantAssistantService: plantAssistantService,
     );
+  }
+
+  Future<void> restoreReminders(String scope) async {
+    try {
+      if (!reminderSettings.areRemindersEnabled(scope)) return;
+
+      if (!await notifications.areNotificationsEnabled()) return;
+
+      final reminders = plantReminders.loadReminders(scope);
+      final now = DateTime.now();
+
+      for (final reminder in reminders) {
+        if (reminder.isCompleted || reminder.isPaused) continue;
+
+        // Expired one-time reminders must not be restored.
+        // Recurring reminders remain valid after their original date.
+        if (!reminder.isRecurring && !reminder.scheduledAt.isAfter(now)) {
+          continue;
+        }
+
+        try {
+          await notifications.scheduleReminder(reminder);
+        } catch (error) {
+          debugPrint(
+            'PLANTPULSE_STARTUP: Could not restore reminder '
+            '${reminder.id}: $error',
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      debugPrint('PLANTPULSE_STARTUP: Reminder restoration failed: $error');
+      debugPrint('$stackTrace');
+    }
   }
 }

@@ -2,7 +2,7 @@
 
 import '../../app/app_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../auth/auth_screen.dart';
+import '../language/language_selection_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -41,7 +41,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void next(int slideCount) {
     if (index == slideCount - 1) {
-      openAuth();
+      openLanguageSelection();
       return;
     }
 
@@ -51,9 +51,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  void openAuth() {
+  void openLanguageSelection() {
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => const LanguageSelectionScreen(),
+      ),
     );
   }
 
@@ -85,10 +87,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     children: [
                       Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(
-                          22,
-                          12,
-                          22,
-                          4,
+                          22, 12, 22, 4,
                         ),
                         child: SizedBox(
                           width: double.infinity,
@@ -109,7 +108,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 Align(
                                   alignment: AlignmentDirectional.centerEnd,
                                   child: TextButton(
-                                    onPressed: openAuth,
+                                    onPressed: openLanguageSelection,
                                     child: Text(l10n.skip),
                                   ),
                                 ),
@@ -125,19 +124,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           onPageChanged: (value) {
                             setState(() => index = value);
                           },
-                          itemBuilder:
-                              (_, i) => _SlideView(
-                                slide: slides[i],
-                                compact: compact,
-                              ),
+                          itemBuilder: (_, i) => _SlideView(
+                            slide: slides[i],
+                            compact: compact,
+                          ),
                         ),
                       ),
                       Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(
-                          22,
-                          8,
-                          22,
-                          20,
+                          22, 8, 22, 20,
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -154,10 +149,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   width: i == index ? 26 : 7,
                                   height: 7,
                                   decoration: BoxDecoration(
-                                    color:
-                                        i == index
-                                            ? PlantPulseColors.green
-                                            : PlantPulseColors.line,
+                                    color: i == index
+                                        ? PlantPulseColors.green
+                                        : PlantPulseColors.line,
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                 ),
@@ -216,10 +210,9 @@ class _SlideView extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final imageHeight =
-            (constraints.maxHeight * 0.30)
-                .clamp(110.0, compact ? 170.0 : 230.0)
-                .toDouble();
+        final imageHeight = (constraints.maxHeight * 0.30)
+            .clamp(110.0, compact ? 170.0 : 230.0)
+            .toDouble();
 
         return SingleChildScrollView(
           physics: const ClampingScrollPhysics(),

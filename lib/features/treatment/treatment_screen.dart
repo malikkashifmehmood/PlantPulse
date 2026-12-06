@@ -6,6 +6,7 @@ import '../../app/app.dart';
 import '../../app/app_theme.dart';
 import '../../core/network/plantpulse_api.dart';
 import '../../l10n/app_localizations.dart';
+import '../history/diagnosis_symptoms.dart';
 import 'models/treatment_progress.dart';
 
 class TreatmentScreen extends StatefulWidget {
@@ -495,7 +496,7 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
 
       default:
         return _TreatmentPlan(
-          title: widget.prediction!.displayName,
+          title: localizedDiseaseName(widget.prediction!.displayName, l10n),
           description: l10n.treatmentUnsupportedDescription,
           steps: generalSteps,
           isSupported: false,
@@ -623,95 +624,84 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(17),
                       decoration: BoxDecoration(
-                        color: PlantPulseColors.warningBg,
-                        borderRadius: BorderRadius.circular(14),
+                        color: PlantPulseColors.mint,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: PlantPulseColors.green.withValues(alpha: 0.12),
+                        ),
                       ),
-                      child: Row(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.info_outline_rounded,
-                            color: PlantPulseColors.warning,
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Text(
-                              l10n.treatmentSafetyNotice,
-                              style: const TextStyle(fontSize: 12, height: 1.5),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!plan.isSupported) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: PlantPulseColors.mint,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.info_outline_rounded,
-                              color: PlantPulseColors.green,
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                l10n.treatmentGeneralNotice,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  height: 1.5,
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.track_changes_rounded,
+                                color: PlantPulseColors.green,
+                                size: 21,
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Text(
+                                  l10n.treatmentProgress,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 15,
+                                  ),
                                 ),
+                              ),
+                              Text(
+                                '${(progress * 100).round()}%',
+                                style: const TextStyle(
+                                  color: PlantPulseColors.green,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 13),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(100),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 10,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            l10n.treatmentStepsCompleted(
+                              _completed.length,
+                              actions.length,
+                            ),
+                            style: const TextStyle(
+                              color: PlantPulseColors.muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (!_canPersist) ...[
+                            const SizedBox(height: 5),
+                            Text(
+                              l10n.treatmentSessionOnly,
+                              style: const TextStyle(
+                                color: PlantPulseColors.muted,
+                                fontSize: 11,
                               ),
                             ),
                           ],
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                    Text(
-                      l10n.treatmentProgress,
-                      style: const TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                    if (!_canPersist) ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        l10n.treatmentSessionOnly,
-                        style: const TextStyle(
-                          color: PlantPulseColors.muted,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 8,
-                      borderRadius: BorderRadius.circular(100),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.treatmentStepsCompleted(
-                        _completed.length,
-                        actions.length,
-                      ),
-                      style: const TextStyle(
-                        color: PlantPulseColors.muted,
-                        fontSize: 11,
+                          if (_isLoadingProgress) ...[
+                            const SizedBox(height: 10),
+                            const LinearProgressIndicator(minHeight: 2),
+                          ],
+                        ],
                       ),
                     ),
-                    if (_isLoadingProgress) ...[
-                      const SizedBox(height: 8),
-                      const LinearProgressIndicator(minHeight: 2),
-                    ],
                     const SizedBox(height: 20),
                     ...List.generate(actions.length, (index) {
                       final action = actions[index];
@@ -781,32 +771,41 @@ class _TreatmentScreenState extends State<TreatmentScreen> {
                         ),
                       );
                     }),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed:
-                            _isLoadingProgress || _planStarted
-                                ? null
-                                : _startPlan,
-                        icon: Icon(
-                          _planStarted
-                              ? Icons.check_circle_rounded
-                              : Icons.play_arrow_rounded,
-                        ),
-                        label: Text(
-                          _planStarted
-                              ? l10n.treatmentPlanStarted
-                              : l10n.treatmentStartPlan,
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
             ),
           );
         },
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed:
+                      _isLoadingProgress || _planStarted ? null : _startPlan,
+                  icon: Icon(
+                    _planStarted
+                        ? Icons.check_circle_rounded
+                        : Icons.play_arrow_rounded,
+                  ),
+                  label: Text(
+                    _planStarted
+                        ? l10n.treatmentPlanStarted
+                        : l10n.treatmentStartPlan,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -34,7 +34,7 @@ void main() {
       );
     });
 
-    test('rejects an authenticated user with no stored session', () async {
+    test('accepts an authenticated user without a stored session', () async {
       final auth = MockFirebaseAuth(
         mockUser: MockUser(uid: 'missing-session-user'),
         signedIn: true,
@@ -42,38 +42,41 @@ void main() {
 
       final session = SessionService(auth: auth, storage: storage);
 
-      expect(await session.hasAuthenticatedSession(), isFalse);
-      expect(session.isSessionActive, isFalse);
+      expect(await session.hasAuthenticatedSession(), isTrue);
+      expect(session.isSessionActive, isTrue);
     });
 
-    test('rejects an expired session', () async {
+    test('accepts an authenticated user with an old session timestamp',
+        () async {
       final auth = MockFirebaseAuth(
-        mockUser: MockUser(uid: 'expired-session-user'),
+        mockUser: MockUser(uid: 'old-session-user'),
         signedIn: true,
       );
 
       final oldTimestamp = DateTime.now()
-          .subtract(const Duration(minutes: 31))
+          .subtract(const Duration(days: 10))
           .millisecondsSinceEpoch
           .toString();
 
       await storage.saveString(
-        'security.session.last_activity.expired-session-user',
+        'security.session.last_activity.old-session-user',
         oldTimestamp,
       );
 
       final session = SessionService(auth: auth, storage: storage);
 
-      expect(await session.hasAuthenticatedSession(), isFalse);
+      expect(await session.hasAuthenticatedSession(), isTrue);
+      expect(session.isSessionActive, isTrue);
       expect(
         storage.readString(
-          'security.session.last_activity.expired-session-user',
+          'security.session.last_activity.old-session-user',
         ),
-        isNull,
+        oldTimestamp,
       );
     });
 
-    test('rejects malformed session timestamps', () async {
+    test('accepts an authenticated user with malformed old session data',
+        () async {
       final auth = MockFirebaseAuth(
         mockUser: MockUser(uid: 'malformed-session-user'),
         signedIn: true,
@@ -86,10 +89,11 @@ void main() {
 
       final session = SessionService(auth: auth, storage: storage);
 
-      expect(await session.hasAuthenticatedSession(), isFalse);
+      expect(await session.hasAuthenticatedSession(), isTrue);
+      expect(session.isSessionActive, isTrue);
     });
 
-    test('does not apply authenticated session timeout to guests', () async {
+    test('does not sign out guests when app resumes', () async {
       final auth = MockFirebaseAuth(
         mockUser: MockUser(uid: 'guest-user', isAnonymous: true),
         signedIn: true,
@@ -98,10 +102,11 @@ void main() {
       final session = SessionService(auth: auth, storage: storage);
 
       expect(await session.validateOnResume(), isTrue);
+      expect(auth.currentUser, isNotNull);
       expect(session.isSessionActive, isFalse);
     });
 
-    test('signs out an authenticated user when session is missing on resume',
+    test('does not sign out authenticated users when session is missing',
         () async {
       final auth = MockFirebaseAuth(
         mockUser: MockUser(uid: 'resume-user'),
@@ -112,11 +117,11 @@ void main() {
 
       final valid = await session.validateOnResume();
 
-      expect(valid, isFalse);
-      expect(auth.currentUser, isNull);
+      expect(valid, isTrue);
+      expect(auth.currentUser, isNotNull);
     });
 
-    test('keeps a valid session active when app resumes', () async {
+    test('keeps an authenticated user active when app resumes', () async {
       final auth = MockFirebaseAuth(
         mockUser: MockUser(uid: 'valid-resume-user'),
         signedIn: true,
@@ -129,6 +134,32 @@ void main() {
       expect(await session.validateOnResume(), isTrue);
       expect(session.isSessionActive, isTrue);
     });
+
+    test('returns false when no Firebase user is signed in', () async {
+      final auth = MockFirebaseAuth();
+
+      final session = SessionService(auth: auth, storage: storage);
+
+      expect(await session.hasAuthenticatedSession(), isFalse);
+      expect(session.isSessionActive, isFalse);
+    });
+
+    test('explicit sign out ends Firebase authentication', () async {
+      final auth = MockFirebaseAuth(
+        mockUser: MockUser(uid: 'logout-user'),
+        signedIn: true,
+      );
+
+      final session = SessionService(auth: auth, storage: storage);
+
+      await session.startSession();
+      await session.logout();
+
+      expect(auth.currentUser, isNull);
+      expect(
+        storage.readString('security.session.last_activity.logout-user'),
+        isNull,
+      );
+    });
   });
 }
-

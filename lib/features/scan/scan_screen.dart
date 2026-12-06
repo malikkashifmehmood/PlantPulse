@@ -57,32 +57,34 @@ class _ScanScreenState extends State<ScanScreen>
 
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.cameraPermissionTitle),
-        content: Text(
-          blocked
-              ? l10n.cameraPermissionPermanentlyDeniedMessage
-              : l10n.cameraPermissionMessage,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n.cancel),
-          ),
-          if (blocked)
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(dialogContext);
-                await openAppSettings();
-              },
-              child: Text(l10n.openSettings),
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(l10n.cameraPermissionTitle),
+            content: Text(
+              blocked
+                  ? l10n.cameraPermissionPermanentlyDeniedMessage
+                  : l10n.cameraPermissionMessage,
             ),
-        ],
-      ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(l10n.cancel),
+              ),
+              if (blocked)
+                TextButton(
+                  onPressed: () async {
+                    Navigator.pop(dialogContext);
+                    await openAppSettings();
+                  },
+                  child: Text(l10n.openSettings),
+                ),
+            ],
+          ),
     );
 
     return false;
   }
+
   Future<void> capture({ImageSource source = ImageSource.gallery}) async {
     if (_openingAnalysis) return;
 
@@ -212,10 +214,7 @@ class _ScanScreenState extends State<ScanScreen>
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFF7FDB9F),
-                  width: 3,
-                ),
+                border: Border.all(color: const Color(0xFF7FDB9F), width: 3),
                 boxShadow: [
                   BoxShadow(
                     color: const Color(0xFF35B968).withValues(alpha: .35),
@@ -228,19 +227,16 @@ class _ScanScreenState extends State<ScanScreen>
                   shape: BoxShape.circle,
                   color: Colors.white,
                 ),
-                child: _openingAnalysis
-                    ? const Padding(
-                        padding: EdgeInsets.all(18),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                          color: Color(0xFF168447),
-                        ),
-                      )
-                    : Icon(
-                        icon,
-                        color: const Color(0xFF0D4A2A),
-                        size: 32,
-                      ),
+                child:
+                    _openingAnalysis
+                        ? const Padding(
+                          padding: EdgeInsets.all(18),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: Color(0xFF168447),
+                          ),
+                        )
+                        : Icon(icon, color: const Color(0xFF0D4A2A), size: 32),
               ),
             ),
           ),
@@ -258,6 +254,7 @@ class _ScanScreenState extends State<ScanScreen>
       ],
     );
   }
+
   @override
   void dispose() {
     _scanController.dispose();
@@ -267,13 +264,10 @@ class _ScanScreenState extends State<ScanScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tips = l10n.scanImageTips;
-    // The English tips string is stored with broken characters; fall back to
-    // clean chips instead of showing it.
-    final tipsBroken = RegExp(r'[\u00C3\u00E2\u00C2]').hasMatch(tips);
 
     return PlantPulseScaffold(
-      currentIndex: 2,
+      currentIndex: -1,
+      showBottomNavigation: false,
       child: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -291,9 +285,13 @@ class _ScanScreenState extends State<ScanScreen>
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final frameWidth = math.min(290.0, constraints.maxWidth - 48);
-                  final frameHeight = math.min(380.0, frameWidth * 1.3);
+                  final frameHeight = math.min(
+                    math.min(380.0, frameWidth * 1.3),
+                    math.max(150.0, constraints.maxHeight - 430),
+                  );
 
                   return SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 24),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -417,36 +415,69 @@ class _ScanScreenState extends State<ScanScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 22),
                             child: Column(
                               children: [
-                                if (tipsBroken)
-                                  const Wrap(
-                                    alignment: WrapAlignment.center,
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      _TipChip(
-                                        icon: Icons.wb_sunny_outlined,
-                                        label: 'Good lighting',
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    _TipChip(
+                                      icon: Icons.wb_sunny_outlined,
+                                      label: l10n.goodLighting,
+                                    ),
+                                    _TipChip(
+                                      icon: Icons.eco_outlined,
+                                      label: l10n.keepLeafClear,
+                                    ),
+                                    _TipChip(
+                                      icon: Icons.flare_rounded,
+                                      label: l10n.avoidGlare,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: .09,
                                       ),
-                                      _TipChip(
-                                        icon: Icons.eco_outlined,
-                                        label: 'Keep leaf clear',
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: const Color(
+                                          0xFF7FDB9F,
+                                        ).withValues(alpha: .45),
                                       ),
-                                      _TipChip(
-                                        icon: Icons.flare_rounded,
-                                        label: 'Avoid glare',
-                                      ),
-                                    ],
-                                  )
-                                else
-                                  Text(
-                                    tips,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: Color(0xFFBFE8CB),
-                                      fontSize: 12,
-                                      height: 1.5,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Icon(
+                                          Icons.info_outline_rounded,
+                                          color: Color(0xFF7FDB9F),
+                                          size: 19,
+                                        ),
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                          child: Text(
+                                            l10n.tomatoOnlyScanNotice,
+                                            style: const TextStyle(
+                                              color: Color(0xFFDDF3E4),
+                                              fontSize: 12,
+                                              height: 1.45,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                ),
                                 if (widget.plant != null) ...[
                                   const SizedBox(height: 12),
                                   Text(
@@ -461,21 +492,38 @@ class _ScanScreenState extends State<ScanScreen>
                                   ),
                                 ],
                                 const SizedBox(height: 22),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    _buildSourceButton(
-                                      icon: Icons.camera_alt_rounded,
-                                      label: l10n.takePhoto,
-                                      onTap: () => capture(source: ImageSource.camera),
-                                    ),
-                                    const SizedBox(width: 28),
-                                    _buildSourceButton(
-                                      icon: Icons.photo_library_rounded,
-                                      label: l10n.chooseFromGallery,
-                                      onTap: () => capture(source: ImageSource.gallery),
-                                    ),
-                                  ],
+                                SizedBox(
+                                  width: frameWidth,
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Center(
+                                          child: _buildSourceButton(
+                                            icon: Icons.camera_alt_rounded,
+                                            label: l10n.takePhoto,
+                                            onTap:
+                                                () => capture(
+                                                  source: ImageSource.camera,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Center(
+                                          child: _buildSourceButton(
+                                            icon: Icons.photo_library_rounded,
+                                            label: l10n.chooseFromGallery,
+                                            onTap:
+                                                () => capture(
+                                                  source: ImageSource.gallery,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),

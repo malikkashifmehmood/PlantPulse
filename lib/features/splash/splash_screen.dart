@@ -2,9 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
-import '../../app/app.dart';
 import '../../l10n/app_localizations.dart';
-import '../auth/auth_screen.dart';
 import '../home/home_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 
@@ -35,30 +33,9 @@ class _SplashScreenState extends State<SplashScreen> {
         // Guest sessions remain unaffected by authenticated session timeout.
         destination = const HomeScreen();
       } else {
-        final services =
-            context.findAncestorWidgetOfExactType<AppServicesScope>();
-
-        // Validate the stored session when running inside the real app.
-        // Standalone splash tests without AppServicesScope retain their
-        // existing Firebase-authentication routing behavior.
-        if (services == null) {
-          destination = const HomeScreen();
-        } else {
-          final valid =
-              await services.services.security.isAuthenticated();
-
-          if (!mounted) return;
-
-          if (valid) {
-            destination = const HomeScreen();
-          } else {
-            await services.services.security.signOut();
-
-            if (!mounted) return;
-
-            destination = AuthScreen(auth: auth);
-          }
-        }
+        // Firebase restores an authenticated user automatically.
+        // Do not require a separate local session or inactivity timeout.
+        destination = const HomeScreen();
       }
 
       if (!mounted) return;
@@ -218,4 +195,6 @@ class _Glow extends StatelessWidget {
     );
   }
 }
+
+
 

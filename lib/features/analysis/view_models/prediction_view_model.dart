@@ -12,6 +12,7 @@ class PredictionViewModel extends ChangeNotifier {
 
   bool isLoading = false;
   PlantPulsePrediction? prediction;
+  PlantPulseImageRejected? rejection;
   String? errorMessage;
 
   bool _disposed = false;
@@ -21,11 +22,14 @@ class PredictionViewModel extends ChangeNotifier {
 
     isLoading = true;
     prediction = null;
+    rejection = null;
     errorMessage = null;
     notifyListeners();
 
     try {
       prediction = await _repository.predictImage(imageFile);
+    } on PlantPulseImageRejected catch (error) {
+      rejection = error;
     } catch (error) {
       errorMessage = _readableError(error);
     } finally {

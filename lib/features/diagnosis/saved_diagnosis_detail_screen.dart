@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../app/app_theme.dart';
 import '../../core/models/plant_diagnosis.dart';
+import '../history/diagnosis_symptoms.dart';
 import '../../l10n/app_localizations.dart';
 
 class SavedDiagnosisDetailScreen extends StatelessWidget {
@@ -19,8 +22,11 @@ class SavedDiagnosisDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final confidence = (diagnosis.confidence * 100).round();
     final healthy = diagnosis.isHealthy;
+    final typicalSymptoms =
+        diagnosis.symptoms.isEmpty
+            ? typicalDiagnosisSymptoms(diagnosis.result, l10n)
+            : const <String>[];
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.savedDiagnosisDetailsTitle)),
@@ -48,7 +54,7 @@ class SavedDiagnosisDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  diagnosis.result,
+                  localizedDiseaseName(diagnosis.result, l10n),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Colors.white,
@@ -56,19 +62,23 @@ class SavedDiagnosisDetailScreen extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  l10n.savedDiagnosisModelScore(confidence),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
               ],
             ),
           ),
+          const SizedBox(height: 20),
+          if (diagnosis.imagePath != null && diagnosis.imagePath!.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Image.file(
+                File(diagnosis.imagePath!),
+                width: double.infinity,
+                height: 240,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _imageUnavailable(l10n),
+              ),
+            )
+          else
+            _imageUnavailable(l10n),
           const SizedBox(height: 20),
           Card(
             child: Column(
@@ -104,7 +114,9 @@ class SavedDiagnosisDetailScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            l10n.savedDiagnosisSymptoms,
+            diagnosis.symptoms.isEmpty && typicalSymptoms.isNotEmpty
+                ? l10n.diagnosisTypicalSymptomsTitle
+                : l10n.savedDiagnosisSymptoms,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 8),
@@ -112,65 +124,86 @@ class SavedDiagnosisDetailScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child:
-                  diagnosis.symptoms.isEmpty
-                      ? Text(
+                  diagnosis.symptoms.isNotEmpty
+                      ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children:
+                            diagnosis.symptoms.map((symptom) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      Icons.circle,
+                                      size: 8,
+                                      color: PlantPulseColors.green,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(child: Text(symptom)),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                      )
+                      : typicalSymptoms.isNotEmpty
+                      ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.diagnosisTypicalSymptomsNote,
+                            style: const TextStyle(
+                              color: PlantPulseColors.muted,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ...typicalSymptoms.map(
+                            (symptom) => Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(
+                                    Icons.circle,
+                                    size: 8,
+                                    color: PlantPulseColors.green,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(symptom)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                      : Text(
                         l10n.savedDiagnosisNoSymptoms,
                         style: const TextStyle(
                           color: PlantPulseColors.muted,
                           height: 1.5,
                         ),
-                      )
-                      : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children:
-                            diagnosis.symptoms
-                                .map(
-                                  (symptom) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Icon(
-                                          Icons.circle,
-                                          size: 8,
-                                          color: PlantPulseColors.green,
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(child: Text(symptom)),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                                .toList(),
                       ),
             ),
           ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: PlantPulseColors.warningBg,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  color: PlantPulseColors.warning,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    l10n.savedDiagnosisDisclaimer,
-                    style: const TextStyle(height: 1.5, fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _imageUnavailable(AppLocalizations l10n) {
+    return Container(
+      width: double.infinity,
+      height: 110,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: PlantPulseColors.muted.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Text(
+        l10n.historyImageNotStored,
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: PlantPulseColors.muted),
       ),
     );
   }

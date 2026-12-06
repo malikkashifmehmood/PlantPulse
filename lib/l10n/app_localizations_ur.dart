@@ -451,7 +451,21 @@ class AppLocalizationsUr extends AppLocalizations {
   String get getStarted => 'شروع کریں';
 
   @override
-  String get scanImageTips => 'چمک سے بچیں';
+  String get scanImageTips =>
+      'اچھی روشنی استعمال کریں، چمک سے بچیں اور پتے کو واضح فوکس میں رکھیں۔';
+
+  @override
+  String get goodLighting => 'اچھی روشنی';
+
+  @override
+  String get keepLeafClear => 'پتے کو واضح رکھیں';
+
+  @override
+  String get avoidGlare => 'چمک سے بچیں';
+
+  @override
+  String get tomatoOnlyScanNotice =>
+      'فی ایئی ماڈل صرف ٹماٹر کے پتوں کی تشخیص کے لیے تربیت یافتہ ہے۔ براہِ کرم صرف ٹماٹر کے پتے کی تصویر اپ لوڈ کریں۔';
 
   @override
   String get invalidScanImage => '8 MB سے چھوٹی درست تصویر منتخب کریں۔';
@@ -583,7 +597,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get retakePhoto => 'دوبارہ تصویر لیں';
 
   @override
-  String get askExpert => 'ماہر سے پوچھیں';
+  String get askExpert => 'اے آئی معاون سے پوچھیں';
 
   @override
   String get alertsTitle => 'اطلاعات';
@@ -676,7 +690,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get diagnosisViewTreatment => 'علاج کا منصوبہ دیکھیں';
 
   @override
-  String get diagnosisExpert => 'ماہر';
+  String get diagnosisExpert => 'پودوں کا ڈاکٹر';
 
   @override
   String get diagnosisTitle => 'تشخیص';
@@ -737,11 +751,19 @@ class AppLocalizationsUr extends AppLocalizations {
       'یہ مصنوعی ذہانت کے ماڈل کی محفوظ شدہ پیش گوئی ہے، حتمی تشخیص نہیں۔ ماڈل اسکور اس بات کا درست امکان نہیں بتاتا کہ پیش گوئی صحیح ہے۔ پودے کا بغور معائنہ کریں اور اگر علامات برقرار رہیں تو کسی ماہر سے مشورہ لیں۔';
 
   @override
-  String get expertTitle => 'پودوں کا معاون';
+  String get expertInputInvalid =>
+      'براہِ کرم الفاظ کی صورت میں سوال لکھیں۔ صرف اعداد یا علامات کافی نہیں ہیں۔';
+
+  @override
+  String get expertInputUnrelated =>
+      'میں ٹماٹر کے پودوں کی صحت اور دیکھ بھال میں مدد کر سکتا ہوں۔ براہِ کرم اپنے پودے، علامات، پانی، کیڑوں یا بیماریوں کے بارے میں سوال کریں۔';
+
+  @override
+  String get expertTitle => 'پودوں کا ڈاکٹر';
 
   @override
   String get expertSubtitle =>
-      'ٹماٹر کے پودوں کی دیکھ بھال کے لیے خودکار رہنمائی';
+      'آپ کے پودوں کی صحت کے لیے مصنوعی ذہانت پر مبنی معاون۔';
 
   @override
   String get expertClearConversation => 'گفتگو صاف کریں';
@@ -857,6 +879,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get historyResult => 'نتیجہ';
 
   @override
+  String get historyDisease => 'بیماری';
+
+  @override
   String get historyNoMatchesDescription =>
       'کوئی دوسرا لفظ تلاش کریں یا منتخب کردہ فلٹر تبدیل کریں۔';
 
@@ -907,6 +932,33 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get historyPlant => 'پودا';
+
+  @override
+  String get historyDeleteMenu => 'ہسٹری حذف کرنے کے اختیارات';
+
+  @override
+  String get historyDeleteAll => 'تمام اسکین حذف کریں';
+
+  @override
+  String get historySelectAll => 'تمام دکھائے گئے منتخب کریں';
+
+  @override
+  String get historyDeleteAllConfirmation =>
+      'کیا آپ تمام پودوں کے صحت مند اور بیماری والے تمام محفوظ اسکین مستقل طور پر حذف کرنا چاہتے ہیں؟';
+
+  @override
+  String historyDeleteSelectedConfirmation(Object count) {
+    return 'کیا آپ اپنی ہسٹری سے $count منتخب اسکین مستقل طور پر حذف کرنا چاہتے ہیں؟';
+  }
+
+  @override
+  String historyDeleteSuccess(Object count) {
+    return '$count اسکین کامیابی سے حذف کر دیے گئے۔';
+  }
+
+  @override
+  String get historyDeleteFailed =>
+      'اسکین حذف نہیں ہو سکے۔ براہِ کرم دوبارہ کوشش کریں۔';
 
   @override
   String get historyTitle => 'اسکین کی ہسٹری';
@@ -1018,6 +1070,37 @@ class AppLocalizationsUr extends AppLocalizations {
   String get plantsSpeciesHint => 'مثلاً ٹماٹر';
 
   @override
+  String get plantDetailSelectScans => 'حذف کرنے کے لیے اسکین منتخب کریں';
+
+  @override
+  String get plantDetailSelectAll => 'تمام منتخب کریں';
+
+  @override
+  String plantDetailSelectedCount(Object count) {
+    return '$count منتخب';
+  }
+
+  @override
+  String get plantDetailDeleteSelected => 'منتخب کردہ حذف کریں';
+
+  @override
+  String get plantDetailDeleteTitle => 'منتخب کردہ اسکین حذف کریں؟';
+
+  @override
+  String plantDetailDeleteConfirmation(Object count) {
+    return 'کیا آپ واقعی اس پودے کے $count منتخب اسکین مستقل طور پر حذف کرنا چاہتے ہیں؟';
+  }
+
+  @override
+  String plantDetailDeleteSuccess(Object count) {
+    return '$count اسکین حذف کر دیے گئے۔';
+  }
+
+  @override
+  String get plantDetailDeleteFailed =>
+      'منتخب کردہ اسکین حذف نہیں ہو سکے۔ براہِ کرم دوبارہ کوشش کریں۔';
+
+  @override
   String get plantDetailTitle => 'پودے کی تفصیلات';
 
   @override
@@ -1107,13 +1190,24 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileScanHistory => 'اسکین کی ہسٹری';
 
   @override
-  String get profileAskExpert => 'ماہر سے پوچھیں';
+  String get profileAskExpert => 'اے آئی معاون سے پوچھیں';
 
   @override
-  String get profileSettingsPrivacy => 'ترتیبات اور رازداری';
+  String get profileSettingsPrivacy => 'ترتیبات';
 
   @override
   String get profileSignOut => 'سائن آؤٹ';
+
+  @override
+  String get settingsSignOutDescription =>
+      'اکاؤنٹ یا اس کا ڈیٹا حذف کیے بغیر سائن آؤٹ کریں۔';
+
+  @override
+  String get settingsDeactivateAccount => 'اکاؤنٹ غیر فعال کریں';
+
+  @override
+  String get settingsDeactivateAccountDescription =>
+      'محفوظ بیک اینڈ کی سہولت شامل ہونے تک فی الحال دستیاب نہیں۔';
 
   @override
   String get profileSigningOut => 'سائن آؤٹ ہو رہا ہے...';
@@ -1460,6 +1554,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get navScan => 'اسکین';
 
   @override
+  String get navAssistant => 'پودوں کا ڈاکٹر';
+
+  @override
   String get navAlerts => 'الرٹس';
 
   @override
@@ -1586,4 +1683,201 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get reminderCancel => 'منسوخ کریں';
+
+  @override
+  String get diagnosisTypicalSymptomsTitle => 'اس نتیجے سے متعلق عام علامات';
+
+  @override
+  String get diagnosisTypicalSymptomsNote =>
+      'یہ اس AI نتیجے سے وابستہ عام علامات ہیں۔ انہیں اس اسکین کے لیے الگ سے ریکارڈ نہیں کیا گیا۔ پودے کا معائنہ کرکے ان کی تصدیق کریں۔';
+
+  @override
+  String get diagnosisSymptomsBacterialSpot =>
+      'پتوں پر چھوٹے گہرے اور پانی میں بھیگے ہوئے دھبے|دھبوں کے گرد پیلے ہالے|پتوں کا پیلا ہونا یا جھڑنا';
+
+  @override
+  String get diagnosisSymptomsEarlyBlight =>
+      'گول بھورے دھبے جن میں حلقہ نما نشان ہوں|متاثرہ حصوں کے گرد پیلاہٹ|پہلے پرانے اور نچلے پتے متاثر ہونا';
+
+  @override
+  String get diagnosisSymptomsLateBlight =>
+      'بے قاعدہ گہرے اور پانی میں بھیگے ہوئے دھبے|مرطوب موسم میں پتوں کی نچلی سطح پر سفید پھپھوندی|پتوں کا تیزی سے بھورا اور مرجھانا';
+
+  @override
+  String get diagnosisSymptomsLeafMold =>
+      'پتوں کی اوپری سطح پر ہلکے سبز یا پیلے دھبے|نچلی سطح پر زیتونی سبز یا بھوری مخملی تہہ|پتوں کا مڑنا یا خشک ہونا';
+
+  @override
+  String get diagnosisSymptomsSeptoria =>
+      'پتوں پر بہت سے چھوٹے گول دھبے جن کے کنارے گہرے ہوں|دھبوں کے درمیان ہلکے یا سرمئی حصے اور چھوٹے سیاہ نقطے|نچلے پتوں کا پیلا ہونا';
+
+  @override
+  String get diagnosisSymptomsSpiderMites =>
+      'پتوں پر باریک ہلکے رنگ کے نقطے|باریک جالا، خاص طور پر پتوں کی نچلی سطح پر|پتوں کا کانسی جیسا، پیلا یا خشک ہونا';
+
+  @override
+  String get diagnosisSymptomsTargetSpot =>
+      'پتوں پر حلقہ نما نشانات والے گول بھورے دھبے|دھبوں کے گرد پیلے ہالے|پتوں کا پیلا ہونا اور وقت سے پہلے جھڑنا';
+
+  @override
+  String get diagnosisSymptomsYellowLeafCurl =>
+      'پتوں کا اوپر کی طرف مڑنا|کناروں یا رگوں کے درمیان پیلاہٹ|پودے کی نشوونما رکنا اور پھل کم لگنا';
+
+  @override
+  String get diagnosisSymptomsMosaicVirus =>
+      'پتوں پر ہلکے اور گہرے سبز رنگ کے ملے جلے نقش|پتوں کا بگڑنا یا مڑنا|پودے کی نشوونما کا رک جانا';
+
+  @override
+  String get diagnosisSymptomsHealthy =>
+      'پتوں پر بیماری کے واضح دھبے یا زخم نہ ہونا|پتوں کا عمومی طور پر یکساں سبز رنگ|پتوں کی معمول کی شکل اور نشوونما';
+
+  @override
+  String get diagnosisPlantDisease => 'پودے کی بیماری';
+
+  @override
+  String get diagnosisHealthyLeaf => 'صحت مند پتا';
+
+  @override
+  String get diagnosisNone => 'کوئی نہیں';
+
+  @override
+  String get diagnosisNotSpecified => 'وضاحت نہیں کی گئی';
+
+  @override
+  String get diagnosisSymptomsLabel => 'علامات:';
+
+  @override
+  String get diagnosisTomato => 'ٹماٹر';
+
+  @override
+  String get diagnosisNoneAvailable => 'کوئی علامات دستیاب نہیں';
+
+  @override
+  String get diagnosisPlantDoctorGuidance =>
+      'اس بیماری کے بارے میں مزید رہنمائی کے لیے PlantDoctor سے رابطہ کریں۔';
+
+  @override
+  String diagnosisReminderTitle(String diseaseName) {
+    return '$diseaseName کا علاج کریں';
+  }
+
+  @override
+  String diagnosisReminderNotes(String diseaseName) {
+    return '$diseaseName کے علاج کی پیش رفت کا جائزہ۔';
+  }
+
+  @override
+  String get homeMorningGreeting => 'صبح بخیر،';
+
+  @override
+  String get homeAfternoonGreeting => 'دوپہر بخیر،';
+
+  @override
+  String get homeEveningGreeting => 'شام بخیر،';
+
+  @override
+  String get homeFallbackName => 'باغبانی کے شوقین!';
+
+  @override
+  String get homeHeroSubtitle => 'ایک صحت مند باغ آپ سے شروع ہوتا ہے۔';
+
+  @override
+  String get homeTasksDue => 'باقی کام';
+
+  @override
+  String get homeScanButtonTitle => 'پودا اسکین کریں';
+
+  @override
+  String get homeScanButtonSubtitle =>
+      'پودے کی شناخت اور اس کی صحت کا جائزہ لیں';
+
+  @override
+  String get homeExploreGarden => 'اپنا باغیچہ دیکھیں';
+
+  @override
+  String get homeGardenLife => 'باغ کی رونق';
+
+  @override
+  String get homeFindCalm => 'سکون حاصل کریں';
+
+  @override
+  String get homeGrowGreen => 'سرسبزی بڑھائیں';
+
+  @override
+  String get homeCareTasksTitle => 'آج کے باغبانی کے کام';
+
+  @override
+  String get homeCareTasksSubtitle => 'تھوڑی سی دیکھ بھال بہت فرق ڈالتی ہے';
+
+  @override
+  String get homeViewAll => 'سب دیکھیں';
+
+  @override
+  String get homeGardenCaughtUp => 'آپ کے باغ کے تمام کام مکمل ہو چکے ہیں!';
+
+  @override
+  String get homeNoTasksToday => 'آج کے لیے کوئی باغبانی کا کام مقرر نہیں ہے۔';
+
+  @override
+  String get homeAddReminderAction => 'یاددہانی شامل کریں';
+
+  @override
+  String get homeOverdue => 'میعاد گزر چکی';
+
+  @override
+  String get homeSnoozeTooltip => 'ایک گھنٹے کے لیے موخر کریں';
+
+  @override
+  String get homeMarkDoneTooltip => 'مکمل شدہ مارک کریں';
+
+  @override
+  String get homeRetry => 'دوبارہ کوشش کریں';
+
+  @override
+  String get homeLoadError => 'باغ کی معلومات لوڈ نہیں ہو سکیں۔';
+
+  @override
+  String get homeCareComplete => 'باغبانی کا کام مکمل ہو گیا۔';
+
+  @override
+  String get homeReminderUpdateFailed => 'یاددہانی اپ ڈیٹ نہیں ہو سکی۔';
+
+  @override
+  String get homeReminderSnoozed => 'یاددہانی ایک گھنٹے کے لیے موخر کر دی گئی۔';
+
+  @override
+  String get homeReminderSnoozeFailed => 'یاددہانی موخر نہیں ہو سکی۔';
+
+  @override
+  String get reminderNotificationPermissionMessage =>
+      'PlantPulse کی اطلاعات بند ہیں۔ یاد دہانیاں موصول کرنے کے لیے Android کی ایپ ترتیبات میں جا کر اطلاعات فعال کریں۔';
+
+  @override
+  String get reminderNotificationPermissionTitle => 'اطلاعات کی اجازت درکار ہے';
+
+  @override
+  String get reminderExactAlarmMessage =>
+      'یاد دہانیاں مقررہ وقت کے قریب موصول کرنے کے لیے Android Settings > Alarms & reminders میں PlantPulse کو اجازت دیں۔ اگر آپ اجازت نہیں دیتے تو یاد دہانیاں پھر بھی کام کریں گی، لیکن Android انہیں تاخیر سے بھیج سکتا ہے۔';
+
+  @override
+  String get reminderSavedExactAlarmDisabled =>
+      'یاد دہانی محفوظ ہو گئی۔ درست الارم کی اجازت بند ہونے کی وجہ سے Android اطلاع بھیجنے میں تاخیر کر سکتا ہے۔';
+
+  @override
+  String get reminderSavedNotificationsDisabled =>
+      'یاد دہانی محفوظ ہو گئی، لیکن اطلاعات بند ہیں۔ انہیں Android کی ایپ ترتیبات میں فعال کریں۔';
+
+  @override
+  String get reminderNotNow => 'ابھی نہیں';
+
+  @override
+  String get reminderExactAlarmTitle => 'درست وقت پر یاد دہانیاں';
+
+  @override
+  String get reminderEnabledExactAlarmDisabled =>
+      'یاد دہانیاں فعال ہیں، لیکن درست الارم کی اجازت بند ہونے کی وجہ سے Android انہیں تاخیر سے بھیج سکتا ہے۔';
+
+  @override
+  String get reminderNotificationSetupFailed =>
+      'یاد دہانی محفوظ ہو سکتی ہے، لیکن اطلاع کی ترتیب مکمل نہیں ہو سکی۔';
 }

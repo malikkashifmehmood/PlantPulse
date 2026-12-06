@@ -51,3 +51,6 @@ app.*.map.json
 
 # Localization recovery archive
 /localization_recovery_archive/
+
+# Local backup and recovery archive
+/backup_archive/

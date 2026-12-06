@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../app/app.dart';
 import '../../app/app_theme.dart';
@@ -17,15 +18,17 @@ class LowConfidenceScreen extends StatefulWidget {
   const LowConfidenceScreen({
     super.key,
     required this.imageFile,
-    required this.prediction,
+    this.prediction,
     this.plant,
     this.auth,
+    this.validatorRejected = false,
   });
 
   final File imageFile;
-  final PlantPulsePrediction prediction;
+  final PlantPulsePrediction? prediction;
   final Plant? plant;
   final FirebaseAuth? auth;
+  final bool validatorRejected;
 
   @override
   State<LowConfidenceScreen> createState() => _LowConfidenceScreenState();
@@ -45,14 +48,16 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
   String get _scope => _auth?.currentUser?.uid ?? 'guest';
 
   double get _confidence =>
-      widget.prediction.confidence.clamp(0.0, 1.0).toDouble();
+      (widget.prediction?.confidence ?? 0.0).clamp(0.0, 1.0).toDouble();
 
   @override
   void initState() {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.plant != null) {
+      if (mounted &&
+          widget.plant != null &&
+          !widget.validatorRejected) {
         _saveDiagnosis();
       }
     });
@@ -61,9 +66,16 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
   Future<void> _saveDiagnosis() async {
     final plant = widget.plant;
 
-    if (plant == null || _saving || _saved || _saveAttempted) {
+    if (widget.validatorRejected ||
+        widget.prediction == null ||
+        plant == null ||
+        _saving ||
+        _saved ||
+        _saveAttempted) {
       return;
     }
+
+    final l10n = AppLocalizations.of(context);
 
     setState(() {
       _saving = true;
@@ -71,20 +83,63 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
     });
 
     try {
+      final diagnosisRepository = AppServicesScope.of(context).diagnoses;
+      final scope = _scope;
+
+      final diagnosisId = DateTime.now().microsecondsSinceEpoch.toString();
+      String? savedImagePath;
+
+      // Preserve the original scan image in the app's private documents folder.
+      try {
+        if (widget.imageFile.existsSync()) {
+          final documentsDirectory = await getApplicationDocumentsDirectory();
+          final imageDirectory = Directory(
+            '${documentsDirectory.path}/plant_images',
+          );
+
+          if (!await imageDirectory.exists()) {
+            await imageDirectory.create(recursive: true);
+          }
+
+          final originalExtension =
+              widget.imageFile.path.contains('.')
+                  ? '.${widget.imageFile.path.split('.').last.toLowerCase()}'
+                  : '.jpg';
+
+          final extension =
+              ['.jpg', '.jpeg', '.png', '.webp'].contains(originalExtension)
+                  ? originalExtension
+                  : '.jpg';
+
+          final safePlantId = plant.id.replaceAll(
+            RegExp(r'[^a-zA-Z0-9_-]'),
+            '_',
+          );
+
+          final destination = File(
+            '${imageDirectory.path}/${safePlantId}_$diagnosisId$extension',
+          );
+
+          await widget.imageFile.copy(destination.path);
+          savedImagePath = destination.path;
+        }
+      } catch (_) {
+        // Keep saving the diagnosis even if image copying fails.
+      }
+
       final diagnosis = PlantDiagnosis(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: diagnosisId,
         plantId: plant.id,
         plantName: plant.name,
         species: plant.species,
-        result: widget.prediction.displayName,
+        result: widget.prediction!.displayName,
         confidence: _confidence,
         symptoms: const [],
         createdAt: DateTime.now(),
+        imagePath: savedImagePath,
       );
 
-      await AppServicesScope.of(
-        context,
-      ).diagnoses.saveDiagnosis(_scope, diagnosis);
+      await diagnosisRepository.saveDiagnosis(scope, diagnosis);
 
       if (!mounted) return;
 
@@ -93,24 +148,21 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context).lowConfidenceSavedForPlant(plant.name),
-          ),
-        ),
+        SnackBar(content: Text(l10n.lowConfidenceSavedForPlant(plant.name))),
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('Low-confidence diagnosis save failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+
       if (!mounted) return;
 
       setState(() {
         _saveAttempted = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).lowConfidenceSaveFailed),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.lowConfidenceSaveFailed)));
     } finally {
       if (mounted) {
         setState(() {
@@ -121,7 +173,9 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
   }
 
   Widget _buildSaveStatus(AppLocalizations l10n) {
-    if (widget.plant == null) {
+    if (widget.validatorRejected ||
+        widget.prediction == null ||
+        widget.plant == null) {
       return const SizedBox.shrink();
     }
 
@@ -167,7 +221,6 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final confidencePercent = (_confidence * 100).round();
 
     return Scaffold(
       appBar: AppBar(
@@ -206,6 +259,25 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
                           ),
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    onPressed: _retakePhoto,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Retake the photo'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ExpertScreen(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.support_agent_rounded),
+                    label: const Text('Ask PlantDoctor'),
+                  ),
                   const SizedBox(height: 22),
                   const Icon(
                     Icons.warning_amber_rounded,
@@ -222,15 +294,7 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    l10n.lowConfidenceDescription,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: PlantPulseColors.muted,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
+
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -238,48 +302,54 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            l10n.modelPrediction,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            widget.prediction.displayName,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                l10n.modelScore,
-                                style: const TextStyle(
-                                  color: PlantPulseColors.muted,
-                                ),
-                              ),
-                              Text(
-                                '$confidencePercent%',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          LinearProgressIndicator(
-                            value: _confidence,
-                            minHeight: 8,
-                            borderRadius: BorderRadius.circular(100),
-                            color: PlantPulseColors.warning,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            l10n.modelNameLabel(widget.prediction.model),
+                            widget.validatorRejected
+                                ? 'Image check'
+                                : 'Disease predicted',
                             style: const TextStyle(
                               color: PlantPulseColors.muted,
-                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            widget.validatorRejected
+                                ? 'This image was not accepted as a tomato leaf. Disease analysis was not performed.'
+                                : 'Not sure',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const Divider(height: 28),
+                          const Text(
+                            'Plant name',
+                            style: TextStyle(
+                              color: PlantPulseColors.muted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.plant?.name ?? 'Not selected',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Plant species',
+                            style: TextStyle(
+                              color: PlantPulseColors.muted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.plant?.species ?? 'Not selected',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
@@ -326,25 +396,6 @@ class _LowConfidenceScreenState extends State<LowConfidenceScreen> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  FilledButton.icon(
-                    onPressed: _retakePhoto,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: Text(l10n.retakePhoto),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ExpertScreen(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.support_agent_rounded),
-                    label: Text(l10n.askExpert),
                   ),
                 ],
               ),

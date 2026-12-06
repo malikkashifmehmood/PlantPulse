@@ -8,6 +8,7 @@ import '../../core/models/plant.dart';
 import '../../core/models/plant_diagnosis.dart';
 import '../../l10n/app_localizations.dart';
 import '../diagnosis/saved_diagnosis_detail_screen.dart';
+import '../history/diagnosis_symptoms.dart';
 import '../scan/scan_screen.dart';
 
 class PlantDetailScreen extends StatefulWidget {
@@ -23,7 +24,11 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
   late final String _scope;
 
   List<PlantDiagnosis> _diagnoses = [];
+  final Set<String> _selectedDiagnosisIds = <String>{};
+
   bool _isLoading = true;
+  bool _selectionMode = false;
+  bool _isDeleting = false;
   String? _error;
 
   @override
@@ -66,10 +71,17 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
       if (!mounted) return;
 
       setState(() {
-        // DiagnosisRepository returns records newest first.
         _diagnoses = diagnoses;
         _error = null;
         _isLoading = false;
+
+        final availableIds = diagnoses.map((item) => item.id).toSet();
+        _selectedDiagnosisIds.removeWhere((id) => !availableIds.contains(id));
+
+        if (diagnoses.isEmpty) {
+          _selectionMode = false;
+          _selectedDiagnosisIds.clear();
+        }
       });
     } catch (_) {
       if (!mounted) return;
@@ -101,6 +113,117 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
     );
   }
 
+  void _enterSelectionMode() {
+    setState(() {
+      _selectionMode = true;
+      _selectedDiagnosisIds.clear();
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedDiagnosisIds.clear();
+    });
+  }
+
+  void _toggleDiagnosisSelection(String id, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedDiagnosisIds.add(id);
+      } else {
+        _selectedDiagnosisIds.remove(id);
+      }
+
+      if (_selectedDiagnosisIds.isEmpty) {
+        _selectionMode = true;
+      }
+    });
+  }
+
+  void _toggleSelectAll(bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedDiagnosisIds
+          ..clear()
+          ..addAll(_diagnoses.map((diagnosis) => diagnosis.id));
+      } else {
+        _selectedDiagnosisIds.clear();
+      }
+    });
+  }
+
+  Future<void> _deleteSelectedDiagnoses() async {
+    if (_selectedDiagnosisIds.isEmpty || _isDeleting) return;
+
+    final l10n = AppLocalizations.of(context);
+    final count = _selectedDiagnosisIds.length;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => AlertDialog(
+            title: Text(l10n.plantDetailDeleteTitle),
+            content: Text(l10n.plantDetailDeleteConfirmation(count)),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: PlantPulseColors.warning,
+                ),
+                child: Text(l10n.plantsDelete),
+              ),
+            ],
+          ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _isDeleting = true;
+    });
+
+    try {
+      final deletedCount = await AppServicesScope.of(
+        context,
+      ).diagnoses.deleteSelectedForPlant(
+        _scope,
+        widget.plant.id,
+        Set<String>.from(_selectedDiagnosisIds),
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _isDeleting = false;
+        _selectionMode = false;
+        _selectedDiagnosisIds.clear();
+      });
+
+      await _loadDiagnoses(showLoading: true);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.plantDetailDeleteSuccess(deletedCount))),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _isDeleting = false;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.plantDetailDeleteFailed)));
+    }
+  }
+
   String _formatDate(DateTime date) {
     final local = date.toLocal();
 
@@ -123,14 +246,36 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final latestDiagnosis = _diagnoses.isEmpty ? null : _diagnoses.first;
+    final allSelected =
+        _diagnoses.isNotEmpty &&
+        _selectedDiagnosisIds.length == _diagnoses.length;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.plantDetailTitle)),
+      appBar: AppBar(
+        title: Text(l10n.plantDetailTitle),
+        actions: [
+          if (_selectionMode) ...[
+            IconButton(
+              tooltip: l10n.cancel,
+              onPressed: _isDeleting ? null : _exitSelectionMode,
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ] else if (!_isLoading &&
+              _error == null &&
+              _diagnoses.isNotEmpty) ...[
+            IconButton(
+              tooltip: l10n.plantDetailSelectScans,
+              onPressed: _enterSelectionMode,
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
+          ],
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: _loadDiagnoses,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 112),
           children: [
             Center(
               child: ConstrainedBox(
@@ -201,7 +346,10 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
                                     : latestDiagnosis.isHealthy
                                     ? l10n.plantDetailLatestHealthy
                                     : l10n.plantDetailLatestResult(
-                                      latestDiagnosis.result,
+                                      localizedDiseaseName(
+                                        latestDiagnosis.result,
+                                        l10n,
+                                      ),
                                     ),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
@@ -293,6 +441,66 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      if (_selectionMode && !_isLoading && _error == null) ...[
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            child: CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              value: allSelected,
+                              onChanged:
+                                  _isDeleting
+                                      ? null
+                                      : (value) =>
+                                          _toggleSelectAll(value ?? false),
+                              title: Text(l10n.plantDetailSelectAll),
+                              subtitle: Text(
+                                l10n.plantDetailSelectedCount(
+                                  _selectedDiagnosisIds.length,
+                                ),
+                                style: const TextStyle(
+                                  color: PlantPulseColors.muted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed:
+                                _selectedDiagnosisIds.isEmpty || _isDeleting
+                                    ? null
+                                    : _deleteSelectedDiagnoses,
+                            icon:
+                                _isDeleting
+                                    ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                    : const Icon(Icons.delete_rounded),
+                            label: Text(
+                              _isDeleting
+                                  ? l10n.plantsDelete
+                                  : l10n.plantDetailDeleteSelected,
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: PlantPulseColors.warning,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       if (_isLoading)
                         const _LoadingState()
                       else if (_error != null)
@@ -312,7 +520,27 @@ class _PlantDetailScreenState extends State<PlantDetailScreen> {
                             child: _DiagnosisCard(
                               diagnosis: diagnosis,
                               dateText: _formatDateTime(diagnosis.createdAt),
-                              onTap: () => _openDiagnosis(diagnosis),
+                              selectionMode: _selectionMode,
+                              selected: _selectedDiagnosisIds.contains(
+                                diagnosis.id,
+                              ),
+                              onSelected:
+                                  (selected) => _toggleDiagnosisSelection(
+                                    diagnosis.id,
+                                    selected,
+                                  ),
+                              onTap: () {
+                                if (_selectionMode) {
+                                  _toggleDiagnosisSelection(
+                                    diagnosis.id,
+                                    !_selectedDiagnosisIds.contains(
+                                      diagnosis.id,
+                                    ),
+                                  );
+                                } else {
+                                  _openDiagnosis(diagnosis);
+                                }
+                              },
                             ),
                           ),
                         ),
@@ -389,14 +617,21 @@ class _DiagnosisCard extends StatelessWidget {
     required this.diagnosis,
     required this.dateText,
     required this.onTap,
+    this.selectionMode = false,
+    this.selected = false,
+    this.onSelected,
   });
 
   final PlantDiagnosis diagnosis;
   final String dateText;
   final VoidCallback onTap;
+  final bool selectionMode;
+  final bool selected;
+  final ValueChanged<bool>? onSelected;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final healthy = diagnosis.isHealthy;
     final confidence = (diagnosis.confidence * 100).round();
 
@@ -434,7 +669,7 @@ class _DiagnosisCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      diagnosis.result,
+                      localizedDiseaseName(diagnosis.result, l10n),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w800),
@@ -448,23 +683,38 @@ class _DiagnosisCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      AppLocalizations.of(
-                        context,
-                      ).plantDetailModelScore(confidence),
-                      style: const TextStyle(
-                        color: PlantPulseColors.green,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                    SizedBox(
+                      width: double.infinity,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          AppLocalizations.of(
+                            context,
+                          ).plantDetailModelScore(confidence),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            color: PlantPulseColors.green,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: PlantPulseColors.muted,
-              ),
+              if (selectionMode)
+                Checkbox(
+                  value: selected,
+                  onChanged: (value) => onSelected?.call(value ?? false),
+                )
+              else
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: PlantPulseColors.muted,
+                ),
             ],
           ),
         ),

@@ -1,9 +1,11 @@
+import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app.dart';
 import '../../core/models/plant_diagnosis.dart';
+import 'diagnosis_symptoms.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/plantpulse_scaffold.dart';
 
@@ -24,6 +26,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   bool _loading = true;
   String? _error;
   bool _initialLoadStarted = false;
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
 
   String get _scope {
     if (Firebase.apps.isEmpty) return 'guest';
@@ -117,10 +121,135 @@ class _HistoryScreenState extends State<HistoryScreen> {
         '${l10n.historyDateSeparator} $hour:$minute $period';
   }
 
+  void _startSelection() {
+    setState(() {
+      _selectionMode = true;
+      _selectedIds.clear();
+    });
+  }
+
+  void _cancelSelection() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (!_selectedIds.add(id)) {
+        _selectedIds.remove(id);
+      }
+    });
+  }
+
+  void _selectAllVisible(List<PlantDiagnosis> visible) {
+    setState(() {
+      _selectedIds
+        ..clear()
+        ..addAll(visible.map((item) => item.id));
+    });
+  }
+
+  Future<bool> _confirmHistoryDeletion({
+    required String message,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.plantDetailDeleteTitle),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(l10n.plantsCancel),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text(l10n.plantsDelete),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<void> _deleteAllHistory() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await _confirmHistoryDeletion(
+      message: l10n.historyDeleteAllConfirmation,
+    );
+
+    if (!confirmed || !mounted) return;
+
+    try {
+      final count = await AppServicesScope.of(
+        context,
+      ).diagnoses.deleteAllForHistory(_scope);
+
+      if (!mounted) return;
+
+      setState(() {
+        _diagnoses.clear();
+        _selectedIds.clear();
+        _selectionMode = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.historyDeleteSuccess(count))),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.historyDeleteFailed)),
+      );
+    }
+  }
+
+  Future<void> _deleteSelectedHistory() async {
+    if (_selectedIds.isEmpty) return;
+
+    final l10n = AppLocalizations.of(context);
+    final ids = Set<String>.from(_selectedIds);
+    final confirmed = await _confirmHistoryDeletion(
+      message: l10n.historyDeleteSelectedConfirmation(ids.length),
+    );
+
+    if (!confirmed || !mounted) return;
+
+    try {
+      final count = await AppServicesScope.of(
+        context,
+      ).diagnoses.deleteSelectedForHistory(_scope, ids);
+
+      if (!mounted) return;
+
+      setState(() {
+        _diagnoses.removeWhere((item) => ids.contains(item.id));
+        _selectedIds.clear();
+        _selectionMode = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.historyDeleteSuccess(count))),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.historyDeleteFailed)),
+      );
+    }
+  }
   void _openDiagnosis(PlantDiagnosis diagnosis) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -128,6 +257,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (sheetContext) {
         final colors = Theme.of(sheetContext).colorScheme;
         final l10n = AppLocalizations.of(sheetContext);
+        final typicalSymptoms = diagnosis.symptoms.isEmpty
+            ? typicalDiagnosisSymptoms(diagnosis.result, l10n)
+            : const <String>[];
 
         return SafeArea(
           child: SingleChildScrollView(
@@ -135,7 +267,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               22,
               12,
               22,
-              24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+              16 + MediaQuery.viewInsetsOf(sheetContext).bottom,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,11 +284,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-                Text(
-                  l10n.historyDiagnosisDetails,
-                  style: Theme.of(
-                    sheetContext,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      tooltip: MaterialLocalizations.of(sheetContext).backButtonTooltip,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    Expanded(
+                      child: Text(
+                        l10n.historyDiagnosisDetails,
+                        style: Theme.of(
+                          sheetContext,
+                        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 18),
                 _DetailRow(
@@ -167,7 +310,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   label: l10n.historySpecies,
                   value: diagnosis.species,
                 ),
-                _DetailRow(label: l10n.historyResult, value: diagnosis.result),
+                _DetailRow(label: l10n.historyDisease, value: localizedDiseaseName(diagnosis.result, l10n)),
                 _DetailRow(
                   label: l10n.historyConfidence,
                   value: '${(diagnosis.confidence * 100).toStringAsFixed(1)}%',
@@ -178,50 +321,86 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  l10n.historyRecordedSymptoms,
+                  diagnosis.symptoms.isEmpty && typicalSymptoms.isNotEmpty
+                      ? l10n.diagnosisTypicalSymptomsTitle
+                      : l10n.historyRecordedSymptoms,
                   style: Theme.of(
                     sheetContext,
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
-                if (diagnosis.symptoms.isEmpty)
-                  Text(
-                    l10n.historyNoSymptoms,
-                    style: Theme.of(sheetContext).textTheme.bodyMedium,
-                  )
-                else
+                if (diagnosis.symptoms.isNotEmpty)
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children:
-                        diagnosis.symptoms.map((symptom) {
+                    children: diagnosis.symptoms.map((symptom) {
+                      return Chip(
+                        label: Text(symptom),
+                        visualDensity: VisualDensity.compact,
+                      );
+                    }).toList(),
+                  )
+                else if (typicalSymptoms.isNotEmpty)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.diagnosisTypicalSymptomsNote,
+                        style: Theme.of(sheetContext).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: typicalSymptoms.map((symptom) {
                           return Chip(
                             label: Text(symptom),
                             visualDensity: VisualDensity.compact,
                           );
                         }).toList(),
+                      ),
+                    ],
+                  )
+                else
+                  Text(
+                    l10n.historyNoSymptoms,
+                    style: Theme.of(sheetContext).textTheme.bodyMedium,
                   ),
                 const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest,
+                if (diagnosis.imagePath != null &&
+                    diagnosis.imagePath!.isNotEmpty)
+                  ClipRRect(
                     borderRadius: BorderRadius.circular(14),
+                    child: Image.file(
+                      File(diagnosis.imagePath!),
+                      width: double.infinity,
+                      height: 220,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        width: double.infinity,
+                        height: 100,
+                        alignment: Alignment.center,
+                        color: colors.surfaceContainerHighest,
+                        child: Text(
+                          l10n.historyImageNotStored,
+                          style: Theme.of(sheetContext).textTheme.bodySmall,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      l10n.historyImageNotStored,
+                      style: Theme.of(sheetContext).textTheme.bodySmall,
+                    ),
                   ),
-                  child: Text(
-                    l10n.historyImageNotStored,
-                    style: Theme.of(sheetContext).textTheme.bodySmall,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: Text(l10n.historyClose),
-                  ),
-                ),
               ],
             ),
           ),
@@ -250,8 +429,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             .toList();
 
     return PlantPulseScaffold(
-      currentIndex: 4,
-      showBottomNavigation: false,
+      currentIndex: 1,
+      showBottomNavigation: true,
       child: RefreshIndicator(
         onRefresh: _loadHistory,
         child: LayoutBuilder(
@@ -273,9 +452,72 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           title: l10n.historyTitle,
                           subtitle: l10n.historySubtitle,
                           back: true,
+                          trailing: _selectionMode
+                              ? IconButton(
+                                  tooltip: l10n.plantsCancel,
+                                  onPressed: _cancelSelection,
+                                  icon: const Icon(Icons.close_rounded),
+                                )
+                              : PopupMenuButton<String>(
+                                  enabled: _diagnoses.isNotEmpty,
+                                  tooltip: l10n.historyDeleteMenu,
+                                  onSelected: (value) {
+                                    if (value == 'select') {
+                                      _startSelection();
+                                    } else if (value == 'all') {
+                                      _deleteAllHistory();
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    PopupMenuItem(
+                                      value: 'select',
+                                      child: Text(l10n.plantDetailSelectScans),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'all',
+                                      child: Text(l10n.historyDeleteAll),
+                                    ),
+                                  ],
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(8),
+                                    child: Icon(Icons.delete_outline_rounded),
+                                  ),
+                                ),
                         ),
                         const SizedBox(height: 20),
                         _HistoryBanner(total: _diagnoses.length),
+                        if (_selectionMode) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Chip(
+                                label: Text(
+                                  l10n.plantDetailSelectedCount(
+                                    _selectedIds.length,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => _selectAllVisible(filtered),
+                                child: Text(l10n.historySelectAll),
+                              ),
+                              TextButton(
+                                onPressed: _cancelSelection,
+                                child: Text(l10n.plantsCancel),
+                              ),
+                              FilledButton.icon(
+                                onPressed: _selectedIds.isEmpty
+                                    ? null
+                                    : _deleteSelectedHistory,
+                                icon: const Icon(Icons.delete_outline),
+                                label: Text(l10n.plantDetailDeleteSelected),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 22),
                         TextField(
                           controller: _searchController,
@@ -356,6 +598,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 diagnosis: item,
                                 dateLabel: _formatDateTime(item.createdAt),
                                 onTap: () => _openDiagnosis(item),
+                                selectionMode: _selectionMode,
+                                selected: _selectedIds.contains(item.id),
+                                onSelectionChanged: () => _toggleSelection(item.id),
                               ),
                             ),
                             const SizedBox(height: 18),
@@ -371,6 +616,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 diagnosis: item,
                                 dateLabel: _formatDateTime(item.createdAt),
                                 onTap: () => _openDiagnosis(item),
+                                selectionMode: _selectionMode,
+                                selected: _selectedIds.contains(item.id),
+                                onSelectionChanged: () => _toggleSelection(item.id),
                               ),
                             ),
                             const SizedBox(height: 18),
@@ -386,6 +634,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 diagnosis: item,
                                 dateLabel: _formatDateTime(item.createdAt),
                                 onTap: () => _openDiagnosis(item),
+                                selectionMode: _selectionMode,
+                                selected: _selectedIds.contains(item.id),
+                                onSelectionChanged: () => _toggleSelection(item.id),
                               ),
                             ),
                           ],
@@ -490,11 +741,17 @@ class _HistoryCard extends StatelessWidget {
     required this.diagnosis,
     required this.dateLabel,
     required this.onTap,
+    required this.selectionMode,
+    required this.selected,
+    required this.onSelectionChanged,
   });
 
   final PlantDiagnosis diagnosis;
   final String dateLabel;
   final VoidCallback onTap;
+  final bool selectionMode;
+  final bool selected;
+  final VoidCallback onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -507,13 +764,20 @@ class _HistoryCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-        leading: CircleAvatar(
-          backgroundColor: statusColor.withValues(alpha: 0.12),
-          child: Icon(
-            healthy ? Icons.check_circle_outline : Icons.warning_amber_rounded,
-            color: statusColor,
-          ),
-        ),
+        leading: selectionMode
+            ? Checkbox(
+                value: selected,
+                onChanged: (_) => onSelectionChanged(),
+              )
+            : CircleAvatar(
+                backgroundColor: statusColor.withValues(alpha: 0.12),
+                child: Icon(
+                  healthy
+                      ? Icons.check_circle_outline
+                      : Icons.warning_amber_rounded,
+                  color: statusColor,
+                ),
+              ),
         title: Text(
           diagnosis.plantName,
           maxLines: 1,
@@ -526,7 +790,7 @@ class _HistoryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                diagnosis.result,
+                localizedDiseaseName(diagnosis.result, l10n),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -541,8 +805,13 @@ class _HistoryCard extends StatelessWidget {
             ],
           ),
         ),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: onTap,
+        trailing: selectionMode
+            ? (selected
+                ? const Icon(Icons.check_circle, color: Colors.green)
+                : const Icon(Icons.circle_outlined))
+            : const Icon(Icons.chevron_right_rounded),
+        selected: selectionMode && selected,
+        onTap: selectionMode ? onSelectionChanged : onTap,
       ),
     );
   }
@@ -610,12 +879,18 @@ class _DetailRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
-            width: 105,
-            child: Text(
-              label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+            width: 120,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
           Expanded(child: Text(value, textAlign: TextAlign.end)),
@@ -624,3 +899,4 @@ class _DetailRow extends StatelessWidget {
     );
   }
 }
+

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +26,7 @@ class _PlantsScreenState extends State<PlantsScreen> {
   late final String _scope;
 
   List<Plant> _plants = [];
+  Map<String, String> _plantImagePaths = {};
   final Set<String> _deletingPlantIds = {};
 
   bool _isLoading = true;
@@ -85,11 +88,23 @@ class _PlantsScreenState extends State<PlantsScreen> {
 
     try {
       final plants = repository.loadPlants(_scope);
+      final diagnoses = AppServicesScope.of(
+        context,
+      ).diagnoses.loadDiagnoses(_scope);
+      final imagePaths = <String, String>{};
+
+      for (final diagnosis in diagnoses) {
+        final path = diagnosis.imagePath;
+        if (path != null && path.isNotEmpty) {
+          imagePaths.putIfAbsent(diagnosis.plantId, () => path);
+        }
+      }
 
       if (!mounted) return;
 
       setState(() {
         _plants = plants;
+        _plantImagePaths = imagePaths;
         _error = null;
         _isLoading = false;
       });
@@ -242,7 +257,8 @@ class _PlantsScreenState extends State<PlantsScreen> {
         }).toList();
 
     return PlantPulseScaffold(
-      currentIndex: 1,
+      currentIndex: -1,
+      showBottomNavigation: false,
       child: RefreshIndicator(
         onRefresh: _loadPlants,
         child: SingleChildScrollView(
@@ -342,6 +358,7 @@ class _PlantsScreenState extends State<PlantsScreen> {
                     padding: const EdgeInsets.only(bottom: 10),
                     child: _PlantCard(
                       plant: plant,
+                      imagePath: _plantImagePaths[plant.id],
                       isDeleting: _deletingPlantIds.contains(plant.id),
                       onTap: () => _openPlant(plant),
                       onDelete: () => _deletePlant(plant),
@@ -453,12 +470,14 @@ class _AddPlantDialogState extends State<_AddPlantDialog> {
 class _PlantCard extends StatelessWidget {
   const _PlantCard({
     required this.plant,
+    this.imagePath,
     required this.isDeleting,
     required this.onTap,
     required this.onDelete,
   });
 
   final Plant plant;
+  final String? imagePath;
   final bool isDeleting;
   final VoidCallback onTap;
   final VoidCallback onDelete;
@@ -481,7 +500,21 @@ class _PlantCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              const PlantIcon(size: 54),
+              if (imagePath != null && imagePath!.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: Image.file(
+                      File(imagePath!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const PlantIcon(size: 54),
+                    ),
+                  ),
+                )
+              else
+                const PlantIcon(size: 54),
               const SizedBox(width: 13),
               Expanded(
                 child: Column(
@@ -585,4 +618,3 @@ class _MessageState extends StatelessWidget {
     );
   }
 }
-

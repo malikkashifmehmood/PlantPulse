@@ -7,6 +7,7 @@ class PlantDiagnosis {
   final double confidence;
   final List<String> symptoms;
   final DateTime createdAt;
+  final String? imagePath;
 
   const PlantDiagnosis({
     required this.id,
@@ -17,6 +18,7 @@ class PlantDiagnosis {
     required this.confidence,
     required this.symptoms,
     required this.createdAt,
+    this.imagePath,
   });
 
   bool get isHealthy {
@@ -37,6 +39,7 @@ class PlantDiagnosis {
       'confidence': confidence,
       'symptoms': symptoms,
       'createdAt': createdAt.toIso8601String(),
+      'imagePath': imagePath,
     };
   }
 
@@ -62,6 +65,7 @@ class PlantDiagnosis {
       confidence: confidenceValue.toDouble(),
       symptoms: symptomsValue.cast<String>(),
       createdAt: DateTime.parse(json['createdAt'] as String),
+      imagePath: json['imagePath'] as String?,
     );
   }
 }

@@ -66,6 +66,76 @@ void main() {
       expect(savedMessages.any((message) => !message.isUser), isTrue);
     });
 
+    testWidgets('rejects numbers-only input without saving it', (tester) async {
+      await openExpert(tester);
+
+      await tester.enterText(find.byType(TextField), '12345');
+      await tester.tap(find.byTooltip('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Numbers or symbols alone are not enough'),
+        findsOneWidget,
+      );
+      expect(services.plantAssistantRepository.loadMessages('guest'), isEmpty);
+    });
+
+    testWidgets('rejects unrelated questions without saving them', (
+      tester,
+    ) async {
+      await openExpert(tester);
+
+      await tester.enterText(
+        find.byType(TextField),
+        'What is the capital of France?',
+      );
+      await tester.tap(find.byTooltip('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('I can help with tomato plant health'),
+        findsOneWidget,
+      );
+      expect(services.plantAssistantRepository.loadMessages('guest'), isEmpty);
+    });
+
+    testWidgets('accepts valid plant questions containing numbers', (
+      tester,
+    ) async {
+      await openExpert(tester);
+
+      const question = 'Why are 3 leaves turning yellow?';
+
+      await tester.enterText(find.byType(TextField), question);
+      await tester.tap(find.byTooltip('Send message'));
+      await tester.pumpAndSettle();
+
+      final savedMessages = services.plantAssistantRepository.loadMessages(
+        'guest',
+      );
+
+      expect(
+        savedMessages.any(
+          (message) => message.isUser && message.text == question,
+        ),
+        isTrue,
+      );
+      expect(savedMessages.any((message) => !message.isUser), isTrue);
+    });
+
+    testWidgets('asks for clarification when the user enters yellow', (
+      tester,
+    ) async {
+      await openExpert(tester);
+
+      await tester.enterText(find.byType(TextField), 'yellow');
+      await tester.tap(find.byTooltip('Send message'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('When you say yellow'), findsOneWidget);
+      expect(services.plantAssistantRepository.loadMessages('guest').length, 2);
+    });
+
     testWidgets('restores the saved conversation after reopening', (
       tester,
     ) async {

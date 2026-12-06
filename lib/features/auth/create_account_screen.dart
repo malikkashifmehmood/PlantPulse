@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/app.dart';
 import '../../core/security/security_constants.dart';
 import '../../core/validation/credential_validator.dart';
 import '../../l10n/app_localizations.dart';
@@ -25,7 +26,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   final _confirmPasswordController = TextEditingController();
 
   bool _isLoading = false;
-  bool _isContinuingAsGuest = false;
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
@@ -113,7 +113,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   }
 
   Future<void> _submit() async {
-    if (_isLoading || _isContinuingAsGuest) return;
+    if (_isLoading) return;
 
     FocusScope.of(context).unfocus();
 
@@ -139,12 +139,25 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
       if (!mounted) return;
 
+      final requestNotificationPermission =
+          context
+              .getInheritedWidgetOfExactType<AppServicesScope>()
+              ?.services
+              .notifications
+              .requestPermission;
+
       TextInput.finishAutofillContext(shouldSave: true);
 
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
         (route) => false,
       );
+
+      if (requestNotificationPermission != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _requestNotificationPermission(requestNotificationPermission);
+        });
+      }
     } on FirebaseAuthException catch (error) {
       if (!mounted) return;
 
@@ -163,27 +176,17 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     }
   }
 
-  Future<void> _continueAsGuest() async {
-    if (_isLoading || _isContinuingAsGuest) return;
-
-    setState(() => _isContinuingAsGuest = true);
-
+  Future<void> _requestNotificationPermission(
+    Future<bool> Function() requestPermission,
+  ) async {
     try {
-      await _auth.signOut();
-
-      if (!mounted) return;
-
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
-        (route) => false,
+      await requestPermission();
+    } catch (error, stackTrace) {
+      debugPrint(
+        'PlantPulse: notification permission request failed '
+        '(${error.runtimeType}).',
       );
-    } catch (_) {
-      if (!mounted) return;
-      _showMessage(_l10n.unableToSwitchGuest);
-    } finally {
-      if (mounted) {
-        setState(() => _isContinuingAsGuest = false);
-      }
+      debugPrintStack(stackTrace: stackTrace);
     }
   }
 
@@ -203,7 +206,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final isBusy = _isLoading || _isContinuingAsGuest;
+    final isBusy = _isLoading;
 
     return Scaffold(
       appBar: AppBar(),
@@ -374,23 +377,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-
-                      OutlinedButton(
-                        onPressed: isBusy ? null : _continueAsGuest,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        child:
-                            _isContinuingAsGuest
-                                ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                                : Text(_l10n.continueAsGuest),
-                      ),
                       const SizedBox(height: 20),
 
                       Center(
@@ -400,13 +386,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        _l10n.authenticationSecurityNote,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
                     ],
                   ),
                 ),
